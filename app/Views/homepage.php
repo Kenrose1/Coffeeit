@@ -36,33 +36,20 @@
             <div class="section-inner">
             <h2 class="section-title">Popular Picks</h2>
             <div class="product-grid">
-                <div class="product-card product-card--feature">
-                    <span class="best-seller-pill">BEST SELLER</span>
+                <?php foreach ($products as $index => $product): ?>
+                <div class="product-card<?= $index === 0 ? ' product-card--feature' : '' ?>">
+                    <?php $pill = badgeClass($product['badge']); ?>
+                    <?php if ($pill !== ''): ?>
+                    <span class="best-seller-pill <?= esc($pill) ?>"><?= esc(strtoupper($product['badge'])) ?></span>
+                    <?php endif; ?>
                     <div class="product-img-wrap">
-                        <img src="<?= base_url('uploads/products/signature-house-blend.webp') ?>" alt="Signature House Blend" class="product-img">
+                        <img src="<?= productImageUrl($product['image']) ?>" alt="<?= esc($product['name']) ?>" class="product-img">
                     </div>
-                    <h3>Signature House Blend</h3>
-                    <p class="product-price">₱430.00</p>
-                    <p class="product-desc">Dark Chocolate & Almond - Medium Dark</p>
+                    <h3><?= esc($product['name']) ?></h3>
+                    <p class="product-price"><?= esc(formatPrice($product['price'])) ?></p>
+                    <p class="product-desc"><?= esc($product['description']) ?></p>
                 </div>
-                <div class="product-card">
-                    <span class="best-seller-pill top-pick-pill">TOP PICK</span>
-                    <div class="product-img-wrap">
-                        <img src="<?= base_url('uploads/products/ethiopian-yirgacheffe-g1.webp') ?>" alt="Ethiopian Yirgacheffe G1" class="product-img">
-                    </div>
-                    <h3>Ethiopian Yirgacheffe G1</h3>
-                    <p class="product-price">₱520.00</p>
-                    <p class="product-desc">Jasmine, Wild Strawberry & Bergamot</p>
-                </div>
-                <div class="product-card">
-                    <span class="best-seller-pill new-arrival-pill">NEW ARRIVAL</span>
-                    <div class="product-img-wrap">
-                        <img src="<?= base_url('uploads/products/highland-drip-bag-bundle.webp') ?>" alt="Highland Drip Bag Bundle" class="product-img">
-                    </div>
-                    <h3>Highland Drip Bag Bundle</h3>
-                    <p class="product-price">₱380.00</p>
-                    <p class="product-desc">Caramel, Milk Chocolate & Dried Raisins</p>
-                </div>
+                <?php endforeach; ?>
             </div>
             <a href="/products" class="btn-view-all">View All Products →</a>
             </div>

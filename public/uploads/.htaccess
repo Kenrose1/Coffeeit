@@ -1,0 +1,30 @@
+# Product uploads directory.
+#
+# Files here are re-encoded through GD on upload, so the stored file is always
+# a real raster image and never whatever the client actually sent. This file is
+# defence in depth: even if that pipeline is bypassed or regressed, nothing in
+# this directory should ever be executed as a script.
+
+# Kill script execution outright. Mod_php blocks are no-ops under PHP-FPM/CGI,
+# and the FilesMatch rule below still applies there.
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+Options -ExecCGI
+
+<FilesMatch "\.(php|phtml|php[0-9]|phar|cgi|pl|py|sh|htaccess)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

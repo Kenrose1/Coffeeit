@@ -6,7 +6,20 @@ class Home extends BaseController
 {
     public function index(): string
     {
-        return view('homepage');
+        helper('catalog');
+
+        // Popular picks are the badged products. With the current catalog that
+        // is exactly the three that used to be hardcoded in the view, so the
+        // homepage keeps its look while becoming data-driven.
+        $products = \Config\Database::connect()
+            ->table('products')
+            ->select('id, name, slug, description, price, image, roast, badge')
+            ->where('badge IS NOT NULL', null, false)
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return view('homepage', ['products' => $products]);
     }
 
     public function about(): string
@@ -16,7 +29,16 @@ class Home extends BaseController
 
     public function products(): string
     {
-        return view('products');
+        helper('catalog');
+
+        $products = \Config\Database::connect()
+            ->table('products')
+            ->select('id, name, slug, description, price, image, roast, badge, origin, brew')
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return view('products', ['products' => $products]);
     }
 
     public function profile()
