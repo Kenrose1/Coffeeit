@@ -1,0 +1,23 @@
+# Dependencies
+/vendor/
+
+# Environment — real secrets live here, never in the repo
+.env
+
+# Runtime — keep the directory structure and index.html guards,
+# drop the generated contents (cache, debugbar, logs, session).
+# `**` is required here; `/writable/*` only matches direct children, so
+# re-including the directories lets git descend and pick up the contents.
+/writable/**
+!/writable/**/
+!/writable/**/index.html
+
+# Test artifacts
+/build/
+/.phpunit.result.cache
+/.phpunit.cache
+
+# OS / editor
+Thumbs.db
+.DS_Store
+*.swp

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="CoffeeIT roastery dashboard">
+    <title><?= esc($title ?? 'Roastery Dashboard') ?> - CoffeeIT Admin</title>
+    <link rel="stylesheet" href="<?= base_url('css/design-system.css') ?>">
+    <link rel="stylesheet" href="<?= base_url('css/admin.css') ?>">
+</head>
+<body class="admin-body">
+    <div class="admin-shell">
+        <?= $this->include('admin/partials/sidebar') ?>
+        <main class="admin-main">
+            <header class="admin-topbar">
+                <p class="admin-eyebrow">CoffeeIT Admin</p>
+                <h1><?= esc($title ?? 'Roastery Dashboard') ?></h1>
+                <?php $adminName = session()->get('user_name') ?: 'Admin'; ?>
+                <div class="admin-user">
+                    <span class="admin-avatar" aria-hidden="true"><?= esc(strtoupper(substr(trim($adminName), 0, 1))) ?></span>
+                    <span class="admin-username"><?= esc($adminName) ?></span>
+                </div>
+            </header>
+            <?php if (session()->getFlashdata('success')): ?>
+                <div class="flash-success"><?= session()->getFlashdata('success') ?></div>
+            <?php endif; ?>
+            <?= $this->renderSection('content') ?>
+        </main>
+        
+    </div>
+    <script src="<?= base_url('js/nav.js') ?>" defer></script>
+</body>
+</html>
