@@ -173,10 +173,18 @@
   transform: scale(0.98);
 }
 
+/* Glyph size only — the 44px touch target comes from .icon-btn itself. The cart
+   is line art (1.9px stroke at this size) and the account icon is a filled disc,
+   so they need matching visual weight rather than matching box size. */
 .site-nav .icon-btn img {
   width: 28px;
   height: 28px;
   pointer-events: none;
+}
+
+.site-nav .actions > .icon-btn img {
+  width: 30px;
+  height: 30px;
 }
 
 /* User dropdown */

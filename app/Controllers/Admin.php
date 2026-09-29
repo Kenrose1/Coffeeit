@@ -2,9 +2,20 @@
 
 namespace App\Controllers;
 
+use CodeIgniter\HTTP\UploadedFileInterface;
+
 // Admin panel: logged-in administrators only.
 class Admin extends BaseController
 {
+    /** Maximum accepted upload size, guarding against memory exhaustion. */
+    private const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+    /** Maximum accepted pixel dimensions, guarding against decompression bombs. */
+    private const MAX_IMAGE_EDGE = 4000;
+
+    private const ALLOWED_IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp'];
+    private const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp'];
+
     private function requireAdmin()
     {
         $session = session();
@@ -27,17 +38,26 @@ class Admin extends BaseController
         if ($response = $this->requireAdmin()) {
             return $response;
         }
-        $userCount = \Config\Database::connect()->table('users')->countAllResults();
+        $db = \Config\Database::connect();
+        $userCount = $db->table('users')->countAllResults();
+        $productCount = $db->table('products')->countAllResults();
+        $outOfStock = $db->table('products')->where('stock', 0)->countAllResults();
+
         $stats = [
             ['label' => 'Revenue', 'value' => '₱0', 'note' => 'Checkout not live yet'],
             ['label' => 'Orders', 'value' => '0', 'note' => 'No orders placed'],
-            ['label' => 'Products', 'value' => '3', 'note' => 'Active listings'],
+            ['label' => 'Products', 'value' => (string) $productCount, 'note' => 'Active listings'],
             ['label' => 'Users', 'value' => (string) $userCount, 'note' => 'Registered accounts'],
         ];
 
         $activity = [
             ['text' => 'Order system not connected yet. Activity will appear here.', 'time' => 'Not yet'],
-            ['text' => 'Product catalog is static. Edits arrive with the functional build.', 'time' => 'Not yet'],
+            [
+                'text' => $outOfStock > 0
+                    ? $outOfStock . ' of ' . $productCount . ' products are out of stock.'
+                    : 'Every product is currently in stock.',
+                'time' => 'Catalog',
+            ],
         ];
 
         return view('admin/overview', ['title' => 'Overview', 'stats' => $stats, 'activity' => $activity]);
@@ -48,11 +68,13 @@ class Admin extends BaseController
         if ($response = $this->requireAdmin()) {
             return $response;
         }
-        $products = [
-            ['name' => 'Signature House Blend', 'price' => '₱430.00', 'badge' => 'Best Seller', 'badge_class' => 'admin-badge-gold', 'stock' => 'Pending'],
-            ['name' => 'Ethiopian Yirgacheffe G1', 'price' => '₱520.00', 'badge' => 'Top Pick', 'badge_class' => 'admin-badge-light', 'stock' => 'Pending'],
-            ['name' => 'Highland Drip Bag Bundle', 'price' => '₱380.00', 'badge' => 'New Arrival', 'badge_class' => 'admin-badge-green', 'stock' => 'Pending'],
-        ];
+        helper('catalog');
+
+        $products = \Config\Database::connect()->table('products')
+            ->select('id, name, slug, description, price, image, roast, badge, origin, brew, stock')
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
 
         return view('admin/products', ['title' => 'Product List', 'products' => $products]);
     }
@@ -91,5 +113,323 @@ class Admin extends BaseController
         }, $rows);
 
         return view('admin/users', ['title' => 'Users', 'users' => $users]);
+    }
+
+    // ------------------------------------------------------------------
+    // Product create / edit
+    // ------------------------------------------------------------------
+
+    public function productCreate()
+    {
+        if ($response = $this->requireAdmin()) {
+            return $response;
+        }
+        helper('catalog');
+
+        return view('admin/product_form', [
+            'title'   => 'Add Product',
+            'product' => null,
+            'errors'  => [],
+            'old'     => [],
+            'action'  => base_url('admin/products'),
+        ]);
+    }
+
+    public function productStore()
+    {
+        if ($response = $this->requireAdmin()) {
+            return $response;
+        }
+        helper(['catalog', 'url']);
+
+        ['errors' => $errors, 'data' => $data] = $this->readProductInput();
+
+        // Only touch the filesystem once every other field is known good, so a
+        // rejected form can never leave an orphaned image behind.
+        if (empty($errors)) {
+            $data['slug'] = $this->uniqueSlug($data['name']);
+
+            $file = $this->request->getFile('image');
+            if ($file === null || ! $file->isValid()) {
+                $errors['image'] = 'An image is required to create a product';
+            } else {
+                $stored = $this->storeProductImage($file, $data['slug'], $errors);
+                if ($stored !== false) {
+                    $data['image'] = $stored;
+                }
+            }
+        }
+
+        if (! empty($errors)) {
+            return view('admin/product_form', [
+                'title'   => 'Add Product',
+                'product' => null,
+                'errors'  => $errors,
+                'old'     => $this->request->getPost(),
+                'action'  => base_url('admin/products'),
+            ]);
+        }
+
+        $data['created_at'] = date('Y-m-d H:i:s');
+        \Config\Database::connect()->table('products')->insert($data);
+
+        return redirect()->to('/admin/products')->with('success', 'Product added.');
+    }
+
+    public function productEdit($id)
+    {
+        if ($response = $this->requireAdmin()) {
+            return $response;
+        }
+        helper('catalog');
+
+        $product = $this->findProduct((int) $id);
+        if ($product === null) {
+            return redirect()->to('/admin/products')->with('error', 'Product not found.');
+        }
+
+        return view('admin/product_form', [
+            'title'   => 'Edit Product',
+            'product' => $product,
+            'errors'  => [],
+            'old'     => [],
+            'action'  => base_url('admin/products/' . $product['id']),
+        ]);
+    }
+
+    public function productUpdate($id)
+    {
+        if ($response = $this->requireAdmin()) {
+            return $response;
+        }
+        helper(['catalog', 'url']);
+
+        $id = (int) $id;
+        $product = $this->findProduct($id);
+        if ($product === null) {
+            return redirect()->to('/admin/products')->with('error', 'Product not found.');
+        }
+
+        ['errors' => $errors, 'data' => $data] = $this->readProductInput();
+
+        if (empty($errors)) {
+            // The slug is deliberately immutable: products.image is derived
+            // from it, so regenerating the slug would orphan the file and
+            // break the product image on the storefront.
+            $data['slug'] = $product['slug'];
+
+            $file = $this->request->getFile('image');
+            if ($file !== null && $file->isValid()) {
+                $stored = $this->storeProductImage($file, $product['slug'], $errors);
+                if ($stored !== false) {
+                    $data['image'] = $stored;
+                }
+            } else {
+                // No new file chosen — keep whatever is already there.
+                $data['image'] = $product['image'];
+            }
+        }
+
+        if (! empty($errors)) {
+            return view('admin/product_form', [
+                'title'   => 'Edit Product',
+                'product' => $product,
+                'errors'  => $errors,
+                'old'     => $this->request->getPost(),
+                'action'  => base_url('admin/products/' . $id),
+            ]);
+        }
+
+        $data['updated_at'] = date('Y-m-d H:i:s');
+        \Config\Database::connect()->table('products')->where('id', $id)->update($data);
+
+        return redirect()->to('/admin/products')->with('success', 'Product updated.');
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function findProduct(int $id): ?array
+    {
+        return \Config\Database::connect()->table('products')
+            ->where('id', $id)
+            ->get()
+            ->getRowArray();
+    }
+
+    /**
+     * Read and validate the product form payload.
+     *
+     * Follows Home::updateProfile(): errors are keyed by field for the benefit
+     * of this method, then rendered as a flat list by the view.
+     *
+     * @return array{errors: array<string, string>, data: array<string, mixed>}
+     */
+    private function readProductInput(): array
+    {
+        $errors = [];
+
+        $name        = trim((string) $this->request->getPost('name'));
+        $description = trim((string) $this->request->getPost('description'));
+        $priceRaw    = trim((string) $this->request->getPost('price'));
+        $roast       = (string) $this->request->getPost('roast');
+        $badge       = (string) $this->request->getPost('badge');
+        $origin      = trim((string) $this->request->getPost('origin'));
+        $brew        = trim((string) $this->request->getPost('brew'));
+        $stockRaw    = trim((string) $this->request->getPost('stock'));
+
+        if ($name === '') {
+            $errors['name'] = 'Name is required';
+        } elseif (mb_strlen($name) > 100) {
+            $errors['name'] = 'Name must be 100 characters or fewer';
+        }
+
+        if (mb_strlen($description) > 255) {
+            $errors['description'] = 'Description must be 255 characters or fewer';
+        }
+
+        $price = null;
+        if ($priceRaw === '') {
+            $errors['price'] = 'Price is required';
+        } elseif (! is_numeric($priceRaw) || (float) $priceRaw <= 0) {
+            $errors['price'] = 'Price must be a number greater than zero';
+        } else {
+            $price = number_format((float) $priceRaw, 2, '.', '');
+        }
+
+        if (! in_array($roast, roastOptions(), true)) {
+            $errors['roast'] = 'Choose a roast level';
+        }
+
+        if ($badge !== '' && ! array_key_exists($badge, badgeOptions())) {
+            $errors['badge'] = 'Choose a valid badge';
+        }
+
+        if (mb_strlen($origin) > 100) {
+            $errors['origin'] = 'Origin must be 100 characters or fewer';
+        }
+
+        if (mb_strlen($brew) > 50) {
+            $errors['brew'] = 'Brew method must be 50 characters or fewer';
+        }
+
+        $stock = null;
+        if ($stockRaw === '' || ! preg_match('/^\d+$/', $stockRaw)) {
+            $errors['stock'] = 'Stock must be zero or a positive whole number';
+        } else {
+            $stock = (int) $stockRaw;
+        }
+
+        return [
+            'errors' => $errors,
+            'data' => [
+                'name'        => $name,
+                'description' => $description,
+                'price'       => $price,
+                'roast'       => $roast,
+                'badge'       => $badge === '' ? null : $badge,
+                'origin'      => $origin === '' ? null : $origin,
+                'brew'        => $brew === '' ? null : $brew,
+                'stock'       => $stock,
+            ],
+        ];
+    }
+
+    /**
+     * Build a slug that no other product is using, suffixing -2, -3, etc.
+     */
+    private function uniqueSlug(string $name): string
+    {
+        helper('url');
+
+        $base = url_title($name, '-', true);
+        if ($base === '') {
+            $base = 'product';
+        }
+
+        $db = \Config\Database::connect();
+        $slug = $base;
+        $suffix = 2;
+
+        while ($db->table('products')->where('slug', $slug)->countAllResults() > 0) {
+            $slug = $base . '-' . $suffix++;
+        }
+
+        return $slug;
+    }
+
+    /**
+     * Re-encode an uploaded file to WebP and store it as {slug}.webp.
+     *
+     * The file on disk is always a freshly encoded raster image, so whatever
+     * was uploaded cannot reach the web root intact — this is what defeats
+     * polyglot files and payloads hidden in image headers. The filename comes
+     * from the server-generated slug, never from the client, and the slug does
+     * not change afterwards, so a re-upload overwrites in place and images
+     * never accumulate as orphans.
+     *
+     * @param array<string, string> $errors Populated with a user-facing message on failure.
+     *
+     * @return string|false Stored filename on success, false on failure.
+     */
+    private function storeProductImage(UploadedFileInterface $file, string $slug, array &$errors)
+    {
+        $extension = strtolower((string) $file->getClientExtension());
+        if (! in_array($extension, self::ALLOWED_IMAGE_EXT, true)) {
+            $errors['image'] = 'Image must be a JPG, PNG or WebP file';
+
+            return false;
+        }
+
+        if ($file->getSize() > self::MAX_UPLOAD_BYTES) {
+            $errors['image'] = 'Image must be 5 MB or smaller';
+
+            return false;
+        }
+
+        $temp = $file->getTempName();
+        $info = @getimagesize($temp);
+        if ($info === false || ! in_array($info['mime'], self::ALLOWED_IMAGE_MIME, true)) {
+            $errors['image'] = 'That file is not a readable image';
+
+            return false;
+        }
+
+        if ($info[0] > self::MAX_IMAGE_EDGE || $info[1] > self::MAX_IMAGE_EDGE) {
+            $errors['image'] = 'Image must be ' . self::MAX_IMAGE_EDGE . ' x ' . self::MAX_IMAGE_EDGE . ' pixels or smaller';
+
+            return false;
+        }
+
+        $source = @imagecreatefromstring((string) file_get_contents($temp));
+        if ($source === false) {
+            $errors['image'] = 'That image could not be read';
+
+            return false;
+        }
+
+        imagepalettetotruecolor($source);
+        imagealphablending($source, false);
+        imagesavealpha($source, true);
+
+        $directory = FCPATH . 'uploads' . DIRECTORY_SEPARATOR . 'products';
+        if (! is_dir($directory)) {
+            $errors['image'] = 'The uploads directory is missing';
+            imagedestroy($source);
+
+            return false;
+        }
+
+        $filename = $slug . '.webp';
+        $written = imagewebp($source, $directory . DIRECTORY_SEPARATOR . $filename, 80);
+        imagedestroy($source);
+
+        if (! $written) {
+            $errors['image'] = 'The image could not be saved';
+
+            return false;
+        }
+
+        return $filename;
     }
 }

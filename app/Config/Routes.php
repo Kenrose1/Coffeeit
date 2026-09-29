@@ -21,6 +21,10 @@ $routes->group('admin', static function ($routes) {
     $routes->get('/', 'Admin::index');
     $routes->get('overview', 'Admin::overview');
     $routes->get('products', 'Admin::products');
+    $routes->get('products/create', 'Admin::productCreate');
+    $routes->post('products', 'Admin::productStore');
+    $routes->get('products/([0-9]+)/edit', 'Admin::productEdit');
+    $routes->post('products/([0-9]+)', 'Admin::productUpdate');
     $routes->get('orders', 'Admin::orders');
     $routes->get('users', 'Admin::users');
 });

@@ -24,6 +24,9 @@
             <?php if (session()->getFlashdata('success')): ?>
                 <div class="flash-success"><?= session()->getFlashdata('success') ?></div>
             <?php endif; ?>
+            <?php if (session()->getFlashdata('error')): ?>
+                <div class="flash-error admin-flash-error"><?= session()->getFlashdata('error') ?></div>
+            <?php endif; ?>
             <?= $this->renderSection('content') ?>
         </main>
         

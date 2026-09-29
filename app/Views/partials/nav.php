@@ -15,10 +15,10 @@
         <li><a href="/contact" <?= $seg === 'contact' ? 'aria-current="page"' : '' ?>>Contact</a></li>
     </ul>
     <div class="actions">
-        <!-- TODO: icons later — replace text with Phosphor user/cart SVGs, keep 44px .icon-btn + aria-label -->
+        <!-- Account button still uses a raster icon; see assets-src for the original art. -->
         <div class="user-dropdown" data-dropdown>
             <button type="button" class="icon-btn" aria-label="Account" aria-expanded="false">
-                <img src="<?= base_url('images/user1.png') ?>" alt="" width="20" height="20">
+                <img src="<?= base_url('images/user1.png') ?>" alt="" width="28" height="28">
             </button>
             <ul class="dropdown-menu">
                 <?php if (session()->get('logged_in')): ?>
@@ -32,6 +32,6 @@
                 <?php endif; ?>
             </ul>
         </div>
-        <a href="/cart" aria-label="Cart" class="icon-btn"><span aria-hidden="true">Cart</span></a>
+        <a href="/cart" aria-label="Cart" class="icon-btn"><img src="<?= base_url('images/cart.webp') ?>" alt="" width="32" height="32"></a>
     </div>
 </nav>
