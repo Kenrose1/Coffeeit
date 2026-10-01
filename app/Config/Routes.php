@@ -25,6 +25,8 @@ $routes->group('admin', static function ($routes) {
     $routes->post('products', 'Admin::productStore');
     $routes->get('products/([0-9]+)/edit', 'Admin::productEdit');
     $routes->post('products/([0-9]+)', 'Admin::productUpdate');
+    $routes->post('products/([0-9]+)/retire', 'Admin::productRetire');
+    $routes->post('products/([0-9]+)/restore', 'Admin::productRestore');
     $routes->get('orders', 'Admin::orders');
     $routes->get('users', 'Admin::users');
 });

@@ -476,6 +476,31 @@
   margin: 0 0 1.25rem;
 }
 
+/* Retire / restore: inline form beside the Edit button */
+.admin-inline-form {
+  display: inline-block;
+  margin: 0;
+}
+
+.admin-btn--danger {
+  display: inline-block;
+  background: transparent;
+  color: #b91c1c;
+  border: 1px solid rgba(185, 28, 28, 0.4);
+  padding: 0.45rem 0.95rem;
+  cursor: pointer;
+}
+
+.admin-btn--danger:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+  color: #fff;
+}
+
+.admin-row--retired td {
+  opacity: 0.5;
+}
+
 /* ------------------------------------------------------------------
    Forms
    ------------------------------------------------------------------ */

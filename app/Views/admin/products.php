@@ -9,8 +9,15 @@
 <?= $this->extend('admin/layout') ?>
 
 <?= $this->section('content') ?>
+<?php
+$liveCount = count(array_filter($products, static fn ($p) => (int) ($p['is_active'] ?? 1) === 1));
+$totalCount = count($products);
+$countLabel = $liveCount === $totalCount
+    ? $totalCount . ' product' . ($totalCount === 1 ? '' : 's')
+    : $liveCount . ' live, ' . ($totalCount - $liveCount) . ' retired';
+?>
 <div class="panel-head">
-    <p class="panel-sub"><?= count($products) ?> products · changes go live on the storefront immediately.</p>
+    <p class="panel-sub"><?= esc($countLabel) ?> · changes go live on the storefront immediately.</p>
     <a class="admin-btn" href="<?= base_url('admin/products/create') ?>">+ Add Product</a>
 </div>
 
@@ -44,7 +51,8 @@
                         (string) ($product['brew'] ?? ''),
                     ]);
                     ?>
-                    <tr>
+                    <?php $isActive = (int) ($product['is_active'] ?? 1) === 1; ?>
+                    <tr<?= $isActive ? '' : ' class="admin-row--retired"' ?>>
                         <td>
                             <img class="admin-thumb" src="<?= productImageUrl($product['image']) ?>"
                                  alt="" width="44" height="44" loading="lazy">
@@ -73,6 +81,18 @@
                         </td>
                         <td class="admin-actions">
                             <a class="admin-btn admin-btn--ghost" href="<?= base_url('admin/products/' . (int) $product['id'] . '/edit') ?>">Edit</a>
+                            <?php if ($isActive): ?>
+                                <form method="post" class="admin-inline-form" action="<?= base_url('admin/products/' . (int) $product['id'] . '/retire') ?>">
+                                    <?= csrf_field() ?>
+                                    <button type="submit" class="admin-btn admin-btn--danger"
+                                            data-confirm="Retire <?= esc($product['name']) ?>? This hides it from the store.">Retire</button>
+                                </form>
+                            <?php else: ?>
+                                <form method="post" class="admin-inline-form" action="<?= base_url('admin/products/' . (int) $product['id'] . '/restore') ?>">
+                                    <?= csrf_field() ?>
+                                    <button type="submit" class="admin-btn admin-btn--ghost">Restore</button>
+                                </form>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>

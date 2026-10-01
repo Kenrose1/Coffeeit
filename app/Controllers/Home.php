@@ -14,6 +14,7 @@ class Home extends BaseController
             ->table('products')
             ->select('id, name, slug, description, price, image, roast, badge')
             ->where('badge IS NOT NULL', null, false)
+            ->where('is_active', 1)
             ->orderBy('id', 'ASC')
             ->get()
             ->getResultArray();
@@ -33,6 +34,7 @@ class Home extends BaseController
         $products = \Config\Database::connect()
             ->table('products')
             ->select('id, name, slug, description, price, image, roast, badge, origin, brew')
+            ->where('is_active', 1)
             ->orderBy('id', 'ASC')
             ->get()
             ->getResultArray();

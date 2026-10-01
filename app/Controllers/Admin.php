@@ -2,7 +2,7 @@
 
 namespace App\Controllers;
 
-use CodeIgniter\HTTP\UploadedFileInterface;
+use CodeIgniter\HTTP\Files\UploadedFileInterface;
 
 // Admin panel: logged-in administrators only.
 class Admin extends BaseController
@@ -70,7 +70,7 @@ class Admin extends BaseController
         }
 
         $products = \Config\Database::connect()->table('products')
-            ->select('id, name, slug, description, price, image, roast, badge, origin, brew, stock')
+            ->select('id, name, slug, description, price, image, roast, badge, origin, brew, stock, is_active')
             ->orderBy('id', 'ASC')
             ->get()
             ->getResultArray();
@@ -175,11 +175,17 @@ class Admin extends BaseController
         return redirect()->to('/admin/products')->with('success', 'Product added.');
     }
 
-    public function productEdit($id)
+    public function productEdit($id = null)
     {
         if ($response = $this->requireAdmin()) {
             return $response;
         }
+
+        // CI4 only passes captured segments to Closure handlers, never to a
+        // 'Controller::method' string, so the id is read from the URI here.
+        // Segment 3 is absolute even inside the admin group:
+        // admin/products/{id}/edit and admin/products/{id} both land on 3.
+        $id ??= $this->request->getUri()->getSegment(3);
 
         $product = $this->findProduct((int) $id);
         if ($product === null) {
@@ -195,14 +201,15 @@ class Admin extends BaseController
         ]);
     }
 
-    public function productUpdate($id)
+    public function productUpdate($id = null)
     {
         if ($response = $this->requireAdmin()) {
             return $response;
         }
         helper(['catalog', 'url']);
 
-        $id = (int) $id;
+        // See productEdit(): string handlers receive no captured segments.
+        $id = (int) ($id ?? $this->request->getUri()->getSegment(3));
         $product = $this->findProduct($id);
         if ($product === null) {
             return redirect()->to('/admin/products')->with('error', 'Product not found.');
@@ -242,6 +249,69 @@ class Admin extends BaseController
         \Config\Database::connect()->table('products')->where('id', $id)->update($data);
 
         return redirect()->to('/admin/products')->with('success', 'Product updated.');
+    }
+
+    // ------------------------------------------------------------------
+    // Product retire / restore (soft delete)
+    //
+    // Retiring flips is_active instead of removing the row, so a mistaken
+    // retire is always reversible and the product image is never orphaned.
+    // Both actions re-check current state, so a double submit cannot flip
+    // the flag twice.
+    // ------------------------------------------------------------------
+
+    public function productRetire($id = null)
+    {
+        if ($response = $this->requireAdmin()) {
+            return $response;
+        }
+
+        // CI4 passes captured segments only to Closure handlers, so the id
+        // is read from the URI. Segment 3 is absolute even inside the group.
+        $id = (int) ($id ?? $this->request->getUri()->getSegment(3));
+        $product = $this->findProduct($id);
+
+        if ($product === null) {
+            return redirect()->to('/admin/products')->with('error', 'Product not found.');
+        }
+
+        if (! (int) ($product['is_active'] ?? 1)) {
+            return redirect()->to('/admin/products')
+                ->with('error', $product['name'] . ' is already retired.');
+        }
+
+        \Config\Database::connect()->table('products')
+            ->where('id', $id)
+            ->update(['is_active' => 0, 'updated_at' => date('Y-m-d H:i:s')]);
+
+        return redirect()->to('/admin/products')
+            ->with('success', $product['name'] . ' retired. Restore it any time.');
+    }
+
+    public function productRestore($id = null)
+    {
+        if ($response = $this->requireAdmin()) {
+            return $response;
+        }
+
+        $id = (int) ($id ?? $this->request->getUri()->getSegment(3));
+        $product = $this->findProduct($id);
+
+        if ($product === null) {
+            return redirect()->to('/admin/products')->with('error', 'Product not found.');
+        }
+
+        if ((int) ($product['is_active'] ?? 1)) {
+            return redirect()->to('/admin/products')
+                ->with('error', $product['name'] . ' is already live.');
+        }
+
+        \Config\Database::connect()->table('products')
+            ->where('id', $id)
+            ->update(['is_active' => 1, 'updated_at' => date('Y-m-d H:i:s')]);
+
+        return redirect()->to('/admin/products')
+            ->with('success', $product['name'] . ' is back on the storefront.');
     }
 
     /**
@@ -379,7 +449,10 @@ class Admin extends BaseController
             return false;
         }
 
-        if ($file->getSize() > self::MAX_UPLOAD_BYTES) {
+        // Measure the bytes actually written to disk rather than the value PHP
+        // reports in $_FILES, which can be spoofed and is meant for uploads.
+        $size = filesize($file->getTempName());
+        if ($size === false || $size > self::MAX_UPLOAD_BYTES) {
             $errors['image'] = 'Image must be 5 MB or smaller';
 
             return false;
