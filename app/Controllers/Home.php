@@ -6,7 +6,6 @@ class Home extends BaseController
 {
     public function index(): string
     {
-        helper('catalog');
 
         // Popular picks are the badged products. With the current catalog that
         // is exactly the three that used to be hardcoded in the view, so the

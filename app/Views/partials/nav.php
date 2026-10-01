@@ -32,6 +32,10 @@
                 <?php endif; ?>
             </ul>
         </div>
-        <a href="/cart" aria-label="Cart" class="icon-btn"><img src="<?= base_url('images/cart.webp') ?>" alt="" width="32" height="32"></a>
+        <span class="cart-link">
+            <a href="/cart" aria-label="Cart" class="icon-btn">
+                <img src="<?= base_url('images/cart.webp') ?>" alt="" width="32" height="32">
+            </a>
+        </span>
     </div>
 </nav>

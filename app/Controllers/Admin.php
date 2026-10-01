@@ -68,7 +68,6 @@ class Admin extends BaseController
         if ($response = $this->requireAdmin()) {
             return $response;
         }
-        helper('catalog');
 
         $products = \Config\Database::connect()->table('products')
             ->select('id, name, slug, description, price, image, roast, badge, origin, brew, stock')
@@ -181,7 +180,6 @@ class Admin extends BaseController
         if ($response = $this->requireAdmin()) {
             return $response;
         }
-        helper('catalog');
 
         $product = $this->findProduct((int) $id);
         if ($product === null) {

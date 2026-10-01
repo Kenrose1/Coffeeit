@@ -29,7 +29,7 @@
             <?php endif; ?>
             <?= $this->renderSection('content') ?>
         </main>
-        
+
     </div>
     <script src="<?= base_url('js/nav.js') ?>" defer></script>
 </body>

@@ -67,7 +67,13 @@
                     <?php if (roastLabel($product['roast']) !== ''): ?>
                     <p class="product-roast"><?= esc(roastLabel($product['roast'])) ?></p>
                     <?php endif; ?>
-                </article>
+
+                    <form method="post" action="/cart/add" class="cart-add-form">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="product_id" value="<?= esc($product['id']) ?>">
+                        <button type="submit" class="cart-add-btn">Add to cart</button>
+                    </form>
+                    </article>
             <?php endforeach; ?>
         </div>
 

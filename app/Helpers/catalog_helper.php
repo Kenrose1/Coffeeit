@@ -129,3 +129,78 @@ if (! function_exists('productImageUrl')) {
         return base_url('uploads/products/' . $image);
     }
 }
+
+if (! function_exists('deliveryFeePerBag')) {
+    /**
+     * Flat courier subsidy charged per bag. Kept here so the rule is one
+     * edit rather than a literal repeated in the cart view and the summary.
+     */
+    function deliveryFeePerBag(): float
+    {
+        return 15.00;
+    }
+}
+
+if (! function_exists('freeDeliveryThreshold')) {
+    /**
+     * Bag count at which delivery becomes free. Chosen to sit near the point
+     * where a 3-bag order clears the courier cost.
+     */
+    function freeDeliveryThreshold(): int
+    {
+        return 3;
+    }
+}
+
+if (! function_exists('bagsToFreeDelivery')) {
+    /**
+     * Bags still needed to unlock free delivery. 0 once the threshold is met.
+     */
+    function bagsToFreeDelivery(int $bagCount): int
+    {
+        return max(0, freeDeliveryThreshold() - $bagCount);
+    }
+}
+
+if (! function_exists('cartTotals')) {
+    /**
+     * Money summary for the cart. The view never does arithmetic, so the
+     * delivery rule cannot drift between the line items and the summary.
+     *
+     * @param array<int, int> $quantities product id => qty
+     *
+     * @return array{subtotal: float, bagCount: int, delivery: float, total: float, free: bool, bagsToFree: int}
+     */
+    function cartTotals(array $quantities): array
+    {
+        $subtotal = 0.0;
+        $bagCount = 0;
+
+        if ($quantities !== []) {
+            $rows = \Config\Database::connect()->table('products')
+                ->select('id, price')
+                ->whereIn('id', array_keys($quantities))
+                ->get()
+                ->getResultArray();
+
+            foreach ($rows as $row) {
+                $qty = max(1, (int) $quantities[$row['id']]);
+                $subtotal += (float) $row['price'] * $qty;
+                $bagCount += $qty;
+            }
+        }
+
+        $subtotal = round($subtotal, 2);
+        $free = $bagCount >= freeDeliveryThreshold();
+        $delivery = $free ? 0.0 : round(deliveryFeePerBag() * $bagCount, 2);
+
+        return [
+            'subtotal' => $subtotal,
+            'bagCount' => $bagCount,
+            'delivery' => $delivery,
+            'total'    => round($subtotal + $delivery, 2),
+            'free'     => $free,
+            'bagsToFree' => bagsToFreeDelivery($bagCount),
+        ];
+    }
+}

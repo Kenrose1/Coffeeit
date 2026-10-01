@@ -14,7 +14,7 @@
         <h1>Cart</h1>
         <p>Your cart is empty.</p>
     </main>
-    
+        <?= $this->include('partials/footer') ?>
     <script src="<?= base_url('js/nav.js') ?>" defer></script>
 </body>
 </html>
