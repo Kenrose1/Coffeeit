@@ -32,9 +32,17 @@
                 <?php endif; ?>
             </ul>
         </div>
+        <?php
+        $cart = (array) session()->get('cart', []);
+        $cartCount = array_sum(array_map('intval', $cart));
+        $cartLabel = $cartCount === 1 ? 'Cart, 1 item' : 'Cart, ' . $cartCount . ' items';
+        ?>
         <span class="cart-link">
-            <a href="/cart" aria-label="Cart" class="icon-btn">
+            <a href="/cart" aria-label="<?= esc($cartLabel) ?>" class="icon-btn">
                 <img src="<?= base_url('images/cart.webp') ?>" alt="" width="32" height="32">
+                <?php if ($cartCount > 0): ?>
+                    <span class="cart-count" aria-hidden="true"><?= esc((string) $cartCount) ?></span>
+                <?php endif; ?>
             </a>
         </span>
     </div>

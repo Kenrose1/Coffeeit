@@ -1,3 +1,11 @@
+<?php
+
+/**
+ * @var list<array<string, mixed>> $lines
+ * @var array{subtotal: float, bagCount: int, delivery: float, total: float, free: bool, bagsToFree: int} $totals
+ */
+
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -21,7 +29,7 @@
         <?php if ($lines === []): ?>
             <div class="cart-empty">
                 <p class="cart-empty-icon" aria-hidden="true">
-                    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="20" r="1.5"/><circle cx="18.5" cy="20" r="1.5"/><path d="M2 3h3l2.2 11.4a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L21.5 7H6"/></svg>
                 </p>
                 <h1>Your cart is empty</h1>
                 <p>Pick a roast and it will show up here.</p>
@@ -112,13 +120,73 @@
                         <p class="cart-nudge">Add <?= (int) $totals['bagsToFree'] ?> more bags for free delivery.</p>
                     <?php endif; ?>
 
-                    <button type="button" class="btn-view-all cart-checkout" disabled>Proceed to checkout</button>
-                    <p class="cart-note">Checkout is not live yet.</p>
+                    <button type="button" class="btn-view-all cart-checkout" id="checkout-open">Proceed to checkout</button>
+                    <p class="cart-note">Cash on delivery. Settle when your bags arrive.</p>
                 </aside>
             </div>
         <?php endif; ?>
     </main>
     <?= $this->include('partials/footer') ?>
+    <dialog class="checkout-dialog" id="checkout-dialog" aria-labelledby="checkout-title">
+        <form method="dialog">
+            <button type="submit" class="dialog-close" value="close" aria-label="Close">×</button>
+        </form>
+        <form method="post" action="<?= base_url('checkout/place') ?>" id="checkout-form">
+            <?= csrf_field() ?>
+            <p class="checkout-eyebrow">Checkout</p>
+            <h2 class="checkout-title" id="checkout-title">Review and place your order</h2>
+
+            <?php if (! empty($checkoutErrors ?? [])): ?>
+                <div class="flash-error">
+                    <?php foreach ($checkoutErrors as $err): ?>
+                        <p><?= esc($err) ?></p>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+            <div class="checkout-lines">
+                <?php foreach ($lines as $line): // no cards, only dividers ?>
+                    <div class="checkout-line">
+                        <span class="checkout-line-name"><?= esc($line['name']) ?></span>
+                        <span class="checkout-line-qty">×<?= (int) $line['qty'] ?></span>
+                        <span class="checkout-line-total"><?= esc(formatPrice($line['line_total'])) ?></span>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+
+            <dl class="checkout-totals">
+                <div><dt>Subtotal</dt><dd><?= esc(formatPrice($totals['subtotal'])) ?></dd></div>
+                <div>
+                    <dt>Delivery<?= $totals['free'] ? '' : ' (' . $totals['bagCount'] . ' bags)' ?></dt>
+                    <dd><?= $totals['free'] ? 'Free delivery' : esc(formatPrice($totals['delivery'])) ?></dd>
+                </div>
+                <div class="checkout-grand">
+                    <dt>Total</dt>
+                    <dd><?= esc(formatPrice($totals['total'])) ?></dd>
+                </div>
+            </dl>
+
+            <div class="checkout-fields">
+                <label for="co_addr">Delivery address</label>
+                <textarea id="co_addr" name="delivery_address" rows="2" required><?= esc(($checkoutFormData['delivery_address'] ?? ($user->delivery_address ?? ''))) ?></textarea>
+
+                <label for="co_contact">Contact number</label>
+                <input id="co_contact" name="contact_number" type="tel" required
+                       value="<?= esc(($checkoutFormData['contact_number'] ?? ($user->contact_number ?? ''))) ?>">
+
+                <label for="co_notes">Delivery notes (optional)</label>
+                <textarea id="co_notes" name="delivery_notes" rows="1"><?= esc(($checkoutFormData['delivery_notes'] ?? '')) ?></textarea>
+            </div>
+
+            <p class="checkout-pay">Payment: cash on delivery only. Every order is confirmed before dispatch.</p>
+
+            <div class="checkout-actions">
+                <button type="submit" class="btn-view-all">Place order</button>
+                <button type="button" class="checkout-cancel" id="checkout-close">Back to cart</button>
+            </div>
+        </form>
+    </dialog>
+    <script src="<?= base_url('js/checkout.js') ?>" defer></script>
     <script src="<?= base_url('js/nav.js') ?>" defer></script>
 </body>
 </html>
