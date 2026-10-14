@@ -108,7 +108,122 @@ class Home extends BaseController
 
     public function cart(): string
     {
-        return view('cart');
+        helper('catalog');
+
+        $cart  = (array) session()->get('cart', []);
+        $lines = [];
+
+        if ($cart !== []) {
+            $rows = \Config\Database::connect()->table('products')
+                ->select('id, name, description, price, image, roast, stock, is_active')
+                ->whereIn('id', array_keys($cart))
+                ->orderBy('id', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            foreach ($rows as $row) {
+                $row['qty'] = max(1, (int) $cart[$row['id']]);
+                $row['line_total'] = round((float) $row['price'] * $row['qty'], 2);
+                $lines[] = $row;
+            }
+        }
+
+        return view('cart', ['lines' => $lines, 'totals' => cartTotals($cart)]);
+    }
+
+    /**
+     * Resolve a cartable product, or null when it is gone, retired or
+     * sold out. Every cart write goes through this so stock and the
+     * is_active flag are checked in exactly one place.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function findCartableProduct(int $productId): ?array
+    {
+        return \Config\Database::connect()->table('products')
+            ->select('id, name, price, stock, is_active')
+            ->where('id', $productId)
+            ->get()
+            ->getRowArray();
+    }
+
+    public function cartAdd()
+    {
+        $productId = (int) $this->request->getPost('product_id');
+
+        // Guests are sent to log in with the intent preserved, so the item
+        // lands in their basket the moment they authenticate.
+        if (! session()->get('logged_in')) {
+            session()->set([
+                'pending_add'  => $productId,
+                'redirect_url' => '/cart',
+            ]);
+
+            return redirect()->to('/login')
+                ->with('error', 'Log in to add coffee to your cart.');
+        }
+
+        $product = $this->findCartableProduct($productId);
+
+        if ($product === null || (int) $product['is_active'] !== 1) {
+            return redirect()->to('/products')
+                ->with('error', 'That coffee is no longer available.');
+        }
+
+        $cart = (array) session()->get('cart', []);
+        $qty  = (int) ($cart[$productId] ?? 0) + 1;
+
+        if ($qty > (int) $product['stock']) {
+            return redirect()->to('/cart')
+                ->with('error', 'Only ' . (int) $product['stock'] . ' left of ' . $product['name'] . '.');
+        }
+
+        $cart[$productId] = $qty;
+        session()->set('cart', $cart);
+
+        return redirect()->to('/cart')
+            ->with('success', $product['name'] . ' added to your cart.');
+    }
+
+    public function cartUpdate()
+    {
+        if (! session()->get('logged_in')) {
+            return redirect()->to('/login')->with('error', 'Please log in to view your cart.');
+        }
+
+        $productId = (int) $this->request->getPost('product_id');
+        $qty       = (int) $this->request->getPost('qty');
+
+        $cart = (array) session()->get('cart', []);
+        unset($cart[$productId]);
+
+        if ($qty > 0) {
+            $product = $this->findCartableProduct($productId);
+
+            // Clamp to live stock rather than trusting the posted number,
+            // and drop the line entirely if the product is gone or retired.
+            if ($product !== null && (int) $product['is_active'] === 1 && $qty <= (int) $product['stock']) {
+                $cart[$productId] = $qty;
+            }
+        }
+
+        session()->set('cart', $cart);
+
+        return redirect()->to('/cart');
+    }
+
+    public function cartRemove()
+    {
+        if (! session()->get('logged_in')) {
+            return redirect()->to('/login')->with('error', 'Please log in to view your cart.');
+        }
+
+        $productId = (int) $this->request->getPost('product_id');
+        $cart = (array) session()->get('cart', []);
+        unset($cart[$productId]);
+        session()->set('cart', $cart);
+
+        return redirect()->to('/cart')->with('success', 'Removed from your cart.');
     }
 
     public function contact(): string
@@ -240,6 +355,27 @@ class Home extends BaseController
             'is_admin' => (int) ($user->is_admin ?? 0),
             'logged_in' => true,
         ]);
+
+        // Resume an interrupted add-to-cart before the usual landing page,
+        // otherwise the customer signs in to find an empty-looking cart.
+        if (session()->get('pending_add') !== null) {
+            $pending = (int) session()->get('pending_add');
+            $target  = (string) session()->get('redirect_url', '/cart');
+            session()->remove(['pending_add', 'redirect_url']);
+
+            $product = $this->findCartableProduct($pending);
+
+            if ($product !== null && (int) $product['is_active'] === 1 && (int) $product['stock'] > 0) {
+                $cart = (array) session()->get('cart', []);
+                $cart[$pending] = min(1 + (int) ($cart[$pending] ?? 0), (int) $product['stock']);
+                session()->set('cart', $cart);
+
+                return redirect()->to($target)
+                    ->with('success', 'Welcome back, ' . $user->name . '! ' . $product['name'] . ' is in your cart.');
+            }
+
+            return redirect()->to($target)->with('success', 'Welcome back, ' . $user->name . '!');
+        }
 
         if (!empty($user->is_admin)) {
             return redirect()->to('/admin/overview')->with('success', 'Welcome back, ' . $user->name . '!');

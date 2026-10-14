@@ -16,6 +16,9 @@ $routes->get('logout', 'Home::logout');
 $routes->get('signup', 'Home::signup');
 $routes->post('login', 'Home::login');
 $routes->post('signup', 'Home::signup');
+$routes->post('cart/add', 'Home::cartAdd');
+$routes->post('cart/update', 'Home::cartUpdate');
+$routes->post('cart/remove', 'Home::cartRemove');
 
 $routes->group('admin', static function ($routes) {
     $routes->get('/', 'Admin::index');

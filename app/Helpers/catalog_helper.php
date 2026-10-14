@@ -179,6 +179,7 @@ if (! function_exists('cartTotals')) {
         if ($quantities !== []) {
             $rows = \Config\Database::connect()->table('products')
                 ->select('id, price')
+                ->where('is_active', 1)
                 ->whereIn('id', array_keys($quantities))
                 ->get()
                 ->getResultArray();
