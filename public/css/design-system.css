@@ -150,3 +150,38 @@ main {
     transform: translateY(-8px);
   }
 }
+
+/* Order status pill.
+   Loaded by both the admin layout (design-system + admin.css) and the
+   storefront (design-system + components.css), so this is the only file both
+   can see. One definition, one colour per state. */
+.status-pill {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.status-pending {
+  background: #fbf3db;
+  color: #956400;
+}
+
+.status-confirmed {
+  background: #e1f3fe;
+  color: #1f6c9f;
+}
+
+.status-delivered {
+  background: #edf3ec;
+  color: #346538;
+}
+
+.status-cancelled {
+  background: #fdebec;
+  color: #9f2f2d;
+}

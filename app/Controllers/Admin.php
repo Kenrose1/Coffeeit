@@ -42,10 +42,17 @@ class Admin extends BaseController
         $userCount = $db->table('users')->countAllResults();
         $productCount = $db->table('products')->countAllResults();
         $outOfStock = $db->table('products')->where('stock', 0)->countAllResults();
+        $orderCount = $db->table('orders')->countAllResults();
+        $revenue = (float) $db->table('orders')
+            ->selectSum('total')
+            ->where('status !=', 'cancelled')
+            ->get()
+            ->getRow()
+            ->total;
 
         $stats = [
-            ['label' => 'Revenue', 'value' => '₱0', 'note' => 'Checkout not live yet'],
-            ['label' => 'Orders', 'value' => '0', 'note' => 'No orders placed'],
+            ['label' => 'Revenue', 'value' => formatPrice($revenue ?: 0), 'note' => 'Paid orders'],
+            ['label' => 'Orders', 'value' => (string) $orderCount, 'note' => 'All time'],
             ['label' => 'Products', 'value' => (string) $productCount, 'note' => 'Active listings'],
             ['label' => 'Users', 'value' => (string) $userCount, 'note' => 'Registered accounts'],
         ];
@@ -83,7 +90,134 @@ class Admin extends BaseController
         if ($response = $this->requireAdmin()) {
             return $response;
         }
-        return view('admin/orders', ['title' => 'Orders']);
+
+        $barangay = trim((string) $this->request->getGet('barangay'));
+
+        $builder = \Config\Database::connect()->table('orders')
+            ->select('orders.id, orders.reference, orders.subtotal, orders.delivery_fee, orders.total, '
+                . 'orders.status, orders.payment_method, orders.created_at, '
+                . 'orders.delivery_address, orders.delivery_house, orders.delivery_street, '
+                . 'orders.delivery_barangay, orders.delivery_city, orders.delivery_landmark, '
+                . 'users.name AS customer_name')
+            ->join('users', 'users.id = orders.user_id', 'left')
+            ->orderBy('orders.id', 'DESC');
+
+        if ($barangay !== '') {
+            $builder->where('orders.delivery_barangay', $barangay);
+        }
+
+        $orders = $builder->get()->getResultArray();
+
+        // Options for the filter. Structured barangays only, because the flat
+        // addresses predating the split cannot be grouped reliably.
+        $rows = \Config\Database::connect()->table('orders')
+            ->select('delivery_barangay')
+            ->where('delivery_barangay IS NOT NULL', null, false)
+            ->where('delivery_barangay !=', '')
+            ->distinct()
+            ->orderBy('delivery_barangay', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return view('admin/orders', [
+            'title' => 'Orders',
+            'orders' => $orders,
+            'barangays' => array_column($rows, 'delivery_barangay'),
+            'activeBarangay' => $barangay,
+        ]);
+    }
+
+    /**
+     * Move an order through its lifecycle.
+     *
+     * pending -> confirmed -> delivered, with cancelled as the off-ramp.
+     * Cancelling releases the stock that checkout consumed, because the sale
+     * did not happen. Delivered orders are terminal: restocking one would
+     * credit inventory for bags that physically left the shop.
+     */
+    public function orderStatus($id = null)
+    {
+        if ($response = $this->requireAdmin()) {
+            return $response;
+        }
+
+        // CI4 passes captured segments only to Closure handlers, so the id
+        // is read from the URI. Segment 3 is absolute even inside the group.
+        $id = (int) ($id ?? $this->request->getUri()->getSegment(3));
+
+        // The status arrives in a POST body, so it is whitelisted before it
+        // ever reaches a query. The whitelist is the helper's canonical list,
+        // so a state added there is accepted here with no second edit.
+        $status = (string) $this->request->getPost('status');
+
+        if (! in_array($status, orderStatusOptions(), true)) {
+            return redirect()->to('/admin/orders')->with('error', 'Unknown order status.');
+        }
+
+        $db    = \Config\Database::connect();
+        $order = $db->table('orders')->where('id', $id)->get()->getRowArray();
+
+        if ($order === null) {
+            return redirect()->to('/admin/orders')->with('error', 'Order not found.');
+        }
+
+        if ($order['status'] === $status) {
+            return redirect()->to('/admin/orders')
+                ->with('success', $order['reference'] . ' is already ' . $status . '.');
+        }
+
+        if ($order['status'] === 'delivered' && $status === 'cancelled') {
+            return redirect()->to('/admin/orders')
+                ->with('error', 'Delivered orders cannot be cancelled.');
+        }
+
+        // Only pending or confirmed orders still hold unshipped stock.
+        $restock = $status === 'cancelled'
+            && in_array($order['status'], ['pending', 'confirmed'], true);
+
+        try {
+            $db->transException(true)->transStart();
+
+            $db->table('orders')->where('id', $id)->update(['status' => $status]);
+
+            if ($restock) {
+                $items = $db->table('order_items')
+                    ->select('product_id, qty')
+                    ->where('order_id', $id)
+                    ->get()
+                    ->getResultArray();
+
+                foreach ($items as $item) {
+                    // A hard-deleted product has no row left to restock.
+                    if ($item['product_id'] === null) {
+                        continue;
+                    }
+
+                    // Increment in SQL, not read-modify-write, so a concurrent
+                    // order cannot clobber the restored count.
+                    $db->query(
+                        'UPDATE products SET stock = stock + ? WHERE id = ?',
+                        [(int) $item['qty'], (int) $item['product_id']]
+                    );
+                }
+            }
+
+            $db->transComplete();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('critical', 'Order status change failed: ' . $e->getMessage()
+                . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+
+            return redirect()->to('/admin/orders')
+                ->with('error', 'Could not update the order. Please try again.');
+        }
+
+        $message = $order['reference'] . ' marked ' . $status . '.';
+        if ($restock) {
+            $message .= ' Stock returned to the catalog.';
+        }
+
+        return redirect()->to('/admin/orders')->with('success', $message);
     }
 
     public function users()

@@ -1,11 +1,109 @@
 <?= $this->extend('admin/layout') ?>
 
 <?= $this->section('content') ?>
-<div class="panel empty-state">
-    <p class="empty-icon" aria-hidden="true">
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-    </p>
-    <h2>No orders yet</h2>
-    <p>Checkout isn't live, so there's nothing to show here. This lights up the moment the first order comes in.</p>
+<?php
+/** @var list<array<string, mixed>> $orders */
+/** @var list<string> $barangays */
+/** @var string $activeBarangay */
+$orderCount = count($orders);
+$countLabel = $activeBarangay === ''
+    ? $orderCount . ' order' . ($orderCount === 1 ? '' : 's')
+    : $orderCount . ' in ' . $activeBarangay;
+?>
+<div class="panel-head">
+    <p class="panel-sub"><?= esc($countLabel) ?> · newest first</p>
+    <?php if ($barangays !== []): ?>
+        <form method="get" action="<?= base_url('admin/orders') ?>" class="admin-filter">
+            <label class="sr-only" for="filter-barangay">Filter orders by barangay</label>
+            <select id="filter-barangay" name="barangay" class="admin-select">
+                <option value="">All barangays</option>
+                <?php foreach ($barangays as $option): ?>
+                    <option value="<?= esc($option) ?>"<?= $option === $activeBarangay ? ' selected' : '' ?>><?= esc($option) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <button type="submit" class="admin-btn">Filter</button>
+        </form>
+    <?php endif; ?>
+</div>
+<div class="table-wrap">
+    <?php if (empty($orders)): ?>
+        <div class="panel empty-state">
+            <div class="empty-icon" aria-hidden="true">&#9749;</div>
+            <?php if ($activeBarangay !== ''): ?>
+                <h2>No orders in <?= esc($activeBarangay) ?></h2>
+                <p>Clear the filter to see every order.</p>
+            <?php else: ?>
+                <h2>No orders yet</h2>
+                <p>Orders appear here the moment a customer checks out.</p>
+            <?php endif; ?>
+        </div>
+    <?php else: ?>
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>Ref</th>
+                    <th>Customer</th>
+                    <th>Deliver to</th>
+                    <th>Total</th>
+                    <th>Payment</th>
+                    <th>Status</th>
+                    <th>Date</th>
+                    <th><span class="sr-only">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($orders as $order): ?>
+                    <?php
+                    $status = (string) $order['status'];
+                    // Only the next legal step is offered, so an invalid
+                    // transition is unreachable rather than merely discouraged.
+                    $next = match ($status) {
+                        'pending'   => ['confirmed', 'Confirm'],
+                        'confirmed' => ['delivered', 'Mark delivered'],
+                        default     => null,
+                    };
+                    ?>
+                    <tr>
+                        <td><code><?= esc($order['reference']) ?></code></td>
+                        <td><?= esc($order['customer_name'] ?? '—') ?></td>
+                        <td>
+                            <?php $deliverTo = formatDeliveryAddress($order); ?>
+                            <?php if ($deliverTo === ''): ?>
+                                <span class="admin-meta">&mdash;</span>
+                            <?php else: ?>
+                                <span><?= esc($deliverTo) ?></span>
+                                <?php if (! empty($order['delivery_landmark'])): ?>
+                                    <span class="admin-meta">Near <?= esc($order['delivery_landmark']) ?></span>
+                                <?php endif; ?>
+                            <?php endif; ?>
+                        </td>
+                        <td><?= esc(formatPrice($order['total'])) ?></td>
+                        <td><?= esc($order['payment_method']) ?></td>
+                        <td><span class="<?= esc(statusPillClass($status)) ?>"><?= esc(orderStatusLabel($status)) ?></span></td>
+                        <td><?= esc(date('M j, Y H:i', strtotime($order['created_at']))) ?></td>
+                        <td class="admin-actions">
+                            <?php if ($next !== null): ?>
+                                <form method="post" class="admin-inline-form"
+                                      action="<?= base_url('admin/orders/' . (int) $order['id'] . '/status') ?>">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="status" value="<?= esc($next[0]) ?>">
+                                    <button type="submit" class="admin-btn"><?= esc($next[1]) ?></button>
+                                </form>
+                                <form method="post" class="admin-inline-form"
+                                      action="<?= base_url('admin/orders/' . (int) $order['id'] . '/status') ?>">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="status" value="cancelled">
+                                    <button type="submit" class="admin-btn admin-btn--danger"
+                                            data-confirm="Cancel <?= esc($order['reference']) ?>? Stock will be returned to the catalog.">Cancel</button>
+                                </form>
+                            <?php else: ?>
+                                <span class="admin-meta">&mdash;</span>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    <?php endif; ?>
 </div>
 <?= $this->endSection() ?>

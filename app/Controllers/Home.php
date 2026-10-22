@@ -4,6 +4,10 @@ namespace App\Controllers;
 
 class Home extends BaseController
 {
+    /** Columns needed to render the profile form and prefill checkout. */
+    private const DELIVERY_FIELDS = 'name, email, delivery_address, contact_number, '
+        . 'delivery_house, delivery_street, delivery_barangay, delivery_city, delivery_landmark, created_at';
+
     public function index(): string
     {
 
@@ -50,32 +54,83 @@ class Home extends BaseController
         if ($this->request->is('post')) {
             return $this->updateProfile();
         }
-        $session = session();
+
+        $userId = (int) session()->get('user_id');
         $user = \Config\Database::connect()->table('users')
-            ->select('name, email, created_at')
-            ->where('id', $session->get('user_id'))->get()->getRow();
-        return view('profile', ['user' => $user]);
+            ->select(self::DELIVERY_FIELDS)
+            ->where('id', $userId)->get()->getRow();
+
+        return view('profile', ['user' => $user, 'orders' => $this->ordersFor($userId)]);
+    }
+
+    /**
+     * Past orders for the profile history list.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function ordersFor(int $userId): array
+    {
+        return \Config\Database::connect()->table('orders')
+            ->select('reference, status, total, created_at')
+            ->where('user_id', $userId)
+            ->orderBy('id', 'DESC')
+            ->get()
+            ->getResultArray();
     }
 
     private function updateProfile()
     {
         $session = session();
-        $userId = $session->get('user_id');
-        $name = trim((string) $this->request->getPost('name'));
-        $email = trim((string) $this->request->getPost('email'));
+        $userId  = (int) $session->get('user_id');
+
+        $name    = trim((string) $this->request->getPost('name'));
+        $email   = trim((string) $this->request->getPost('email'));
+        $contact = trim((string) $this->request->getPost('contact_number'));
+
+        $address = [
+            'delivery_house'    => trim((string) $this->request->getPost('delivery_house')),
+            'delivery_street'   => trim((string) $this->request->getPost('delivery_street')),
+            'delivery_barangay' => trim((string) $this->request->getPost('delivery_barangay')),
+            'delivery_city'     => trim((string) $this->request->getPost('delivery_city')),
+            'delivery_landmark' => trim((string) $this->request->getPost('delivery_landmark')),
+        ];
+
         $errors = [];
 
         if ($name === '') {
             $errors['name'] = 'Name is required';
         }
 
-        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors['email'] = 'Valid email is required';
+        }
+
+        if ($contact !== '' && ! isValidContactNumber($contact)) {
+            $errors['contact_number'] = 'Enter a mobile number, for example 0917 555 9999';
+        }
+
+        $limits = [
+            'delivery_house'    => 30,
+            'delivery_street'   => 150,
+            'delivery_barangay' => 100,
+            'delivery_city'     => 100,
+            'delivery_landmark' => 150,
+        ];
+
+        foreach ($limits as $field => $max) {
+            if (mb_strlen($address[$field]) > $max) {
+                $errors[$field] = 'Too long (maximum ' . $max . ' characters)';
+            }
+        }
+
+        // A house number with nowhere to point the courier is not deliverable.
+        if ($address['delivery_house'] !== '' && $address['delivery_street'] === '') {
+            $errors['delivery_street'] = 'Add the street for that house or unit number';
         }
 
         $db = \Config\Database::connect();
 
-        if (empty($errors)) {
+        if ($errors === []) {
             $taken = $db->table('users')->where('email', $email)
                 ->where('id !=', $userId)->get()->getRow();
             if ($taken) {
@@ -83,52 +138,92 @@ class Home extends BaseController
             }
         }
 
-        $user = $db->table('users')->select('name, email, created_at')
+        $user = $db->table('users')
+            ->select(self::DELIVERY_FIELDS)
             ->where('id', $userId)->get()->getRow();
 
-        if ($user && $name === $user->name
-            && strtolower($email) === strtolower($user->email)) {
+        if ($user === null) {
+            return redirect()->to('/profile')->with('error', 'Account not found.');
+        }
+
+        // Errors are surfaced before the "nothing changed" shortcut below.
+        // Reversed, a rejected field would be reported as "No changes to save."
+        // and the customer would never learn why their edit was refused.
+        if ($errors !== []) {
+            return view('profile', [
+                'user'   => $user,
+                'orders' => $this->ordersFor($userId),
+                'errors' => $errors,
+                'old'    => $this->request->getPost(),
+            ]);
+        }
+
+        $contactStored = $contact === '' ? null : normalizeContactNumber($contact);
+        $flatAddress   = formatDeliveryAddress($address) ?: null;
+
+        // Every stored field is compared, not just name and email. Comparing
+        // two of eight meant an address-only edit was discarded as a no-op,
+        // which is the bug this fixes.
+        $unchanged = $name === $user->name
+            && strtolower($email) === strtolower($user->email)
+            && ($contactStored ?? '') === (string) ($user->contact_number ?? '')
+            && $address['delivery_house'] === (string) ($user->delivery_house ?? '')
+            && $address['delivery_street'] === (string) ($user->delivery_street ?? '')
+            && $address['delivery_barangay'] === (string) ($user->delivery_barangay ?? '')
+            && $address['delivery_city'] === (string) ($user->delivery_city ?? '')
+            && $address['delivery_landmark'] === (string) ($user->delivery_landmark ?? '');
+
+        if ($unchanged) {
             return redirect()->to('/profile')->with('success', 'No changes to save.');
         }
 
-        if (!empty($errors)) {
-            return view('profile', ['user' => $user, 'errors' => $errors,
-                'old' => $this->request->getPost()]);
-        }
+        $identityChanged = $name !== $user->name
+            || strtolower($email) !== strtolower($user->email);
 
         $db->table('users')->where('id', $userId)->update([
-            'name'       => $name,
-            'email'      => $email,
-            'updated_at' => date('Y-m-d H:i:s'),
+            'name'              => $name,
+            'email'             => $email,
+            'contact_number'    => $contactStored,
+            'delivery_address'  => $flatAddress,
+            'delivery_house'    => $address['delivery_house'] ?: null,
+            'delivery_street'   => $address['delivery_street'] ?: null,
+            'delivery_barangay' => $address['delivery_barangay'] ?: null,
+            'delivery_city'     => $address['delivery_city'] ?: null,
+            'delivery_landmark' => $address['delivery_landmark'] ?: null,
+            'updated_at'        => date('Y-m-d H:i:s'),
         ]);
+
         $session->set(['user_name' => $name, 'user_email' => $email]);
 
-        return redirect()->to('/profile')->with('success', 'Profile updated.');
+        return redirect()->to('/profile')->with(
+            'success',
+            $identityChanged ? 'Profile updated.' : 'Delivery details saved.'
+        );
     }
 
     public function cart(): string
     {
         helper('catalog');
 
-        $cart  = (array) session()->get('cart', []);
-        $lines = [];
+        $cart = (array) session()->get('cart', []);
 
-        if ($cart !== []) {
-            $rows = \Config\Database::connect()->table('products')
-                ->select('id, name, description, price, image, roast, stock, is_active')
-                ->whereIn('id', array_keys($cart))
-                ->orderBy('id', 'ASC')
+        // Prefill the checkout delivery fields. Null for guests, so the view's
+        // ?? '' guards render an empty value instead of reading a missing var.
+        $user = null;
+        if (session()->get('logged_in')) {
+            $user = \Config\Database::connect()->table('users')
+                ->select('delivery_address, contact_number, '
+                    . 'delivery_house, delivery_street, delivery_barangay, delivery_city, delivery_landmark')
+                ->where('id', session()->get('user_id'))
                 ->get()
-                ->getResultArray();
-
-            foreach ($rows as $row) {
-                $row['qty'] = max(1, (int) $cart[$row['id']]);
-                $row['line_total'] = round((float) $row['price'] * $row['qty'], 2);
-                $lines[] = $row;
-            }
+                ->getRowArray();
         }
 
-        return view('cart', ['lines' => $lines, 'totals' => cartTotals($cart)]);
+        return view('cart', [
+            'lines'  => $this->cartLinesForView($cart),
+            'totals' => cartTotals($cart),
+            'user'   => $user,
+        ]);
     }
 
     /**
@@ -224,6 +319,257 @@ class Home extends BaseController
         session()->set('cart', $cart);
 
         return redirect()->to('/cart')->with('success', 'Removed from your cart.');
+    }
+
+    private function lockProduct(int $productId): ?array
+    {
+        $row = \Config\Database::connect()->query(
+            'SELECT id, name, price, stock, is_active FROM products WHERE id = ? FOR UPDATE',
+            [$productId]
+        )->getRowArray();
+
+        return is_array($row) ? $row : null;
+    }
+
+    private function cartLinesForView(array $cart): array
+    {
+        helper('catalog');
+
+        $lines = [];
+        if ($cart === []) {
+            return $lines;
+        }
+
+        $rows = \Config\Database::connect()->table('products')
+            ->select('id, name, description, price, image, roast, stock, is_active')
+            ->whereIn('id', array_keys($cart))
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        foreach ($rows as $row) {
+            $row['qty'] = max(1, (int) $cart[$row['id']]);
+            $row['line_total'] = round((float) $row['price'] * $row['qty'], 2);
+            $lines[] = $row;
+        }
+
+        return $lines;
+    }
+
+    public function checkoutPlace()
+    {
+        if (! session()->get('logged_in')) {
+            return redirect()->to('/login')->with('error', 'Please log in to checkout.');
+        }
+
+        $cart = (array) session()->get('cart', []);
+        if ($cart === []) {
+            return redirect()->to('/cart')->with('error', 'Your cart is empty.');
+        }
+
+        $address = [
+            'delivery_house'    => trim((string) $this->request->getPost('delivery_house')),
+            'delivery_street'   => trim((string) $this->request->getPost('delivery_street')),
+            'delivery_barangay' => trim((string) $this->request->getPost('delivery_barangay')),
+            'delivery_city'     => trim((string) $this->request->getPost('delivery_city')),
+            'delivery_landmark' => trim((string) $this->request->getPost('delivery_landmark')),
+        ];
+        $contact = trim((string) $this->request->getPost('contact_number'));
+        $notes = trim((string) $this->request->getPost('delivery_notes'));
+
+        // The flat form is still what an order stores and what the courier
+        // reads, so it is composed first and validated as one string.
+        $flatAddress = formatDeliveryAddress($address);
+
+        $errors = [];
+        if ($flatAddress === '') {
+            $errors['delivery_address'] = 'Delivery address is required';
+        }
+        if ($contact === '' || ! isValidContactNumber($contact)) {
+            $errors['contact_number'] = 'Enter a mobile number, for example 0917 555 9999';
+        }
+
+        if ($errors !== []) {
+            // Re-render with what was typed, over the stored profile, so the
+            // dialog reopens showing the attempt rather than silently resetting.
+            $stored = \Config\Database::connect()->table('users')
+                ->select('delivery_address, contact_number, '
+                    . 'delivery_house, delivery_street, delivery_barangay, delivery_city, delivery_landmark')
+                ->where('id', (int) session()->get('user_id'))
+                ->get()
+                ->getRowArray();
+
+            return view('cart', [
+                'lines' => $this->cartLinesForView($cart),
+                'totals' => cartTotals($cart),
+                'user' => array_merge($stored ?? [], $address, [
+                    'contact_number'   => $contact,
+                    'delivery_address' => $flatAddress,
+                ]),
+                'checkoutErrors' => $errors,
+                'checkoutFormData' => [
+                    'delivery_address' => $flatAddress,
+                    'delivery_notes' => $notes,
+                ],
+            ]);
+        }
+
+        $db = \Config\Database::connect();
+        $userId = (int) session()->get('user_id');
+        $contactStored = normalizeContactNumber($contact);
+
+        // Persist delivery details onto the profile for next time.
+        $db->table('users')->where('id', $userId)->update([
+            'delivery_address'  => $flatAddress,
+            'contact_number'    => $contactStored,
+            'delivery_house'    => $address['delivery_house'] ?: null,
+            'delivery_street'   => $address['delivery_street'] ?: null,
+            'delivery_barangay' => $address['delivery_barangay'] ?: null,
+            'delivery_city'     => $address['delivery_city'] ?: null,
+            'delivery_landmark' => $address['delivery_landmark'] ?: null,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        try {
+            $db->transException(true)->transStart();
+
+            $products = [];
+            foreach (array_keys($cart) as $productId) {
+                $product = $this->lockProduct((int) $productId);
+                if ($product === null || (int) $product['is_active'] !== 1) {
+                    throw new \RuntimeException('no_longer_available:' . $productId);
+                }
+                $requested = max(1, (int) $cart[$productId]);
+                if ($requested > (int) $product['stock']) {
+                    throw new \RuntimeException('insufficient_stock:' . $productId . ':' . $product['stock'] . ':' . $product['name']);
+                }
+                $products[$productId] = ['product' => $product, 'qty' => $requested];
+            }
+
+            $subtotal = 0.0;
+            $bagCount = 0;
+            foreach ($products as $line) {
+                $subtotal += (float) $line['product']['price'] * $line['qty'];
+                $bagCount += $line['qty'];
+            }
+            $subtotal = round($subtotal, 2);
+            $free = $bagCount >= freeDeliveryThreshold();
+            $deliveryFee = $free ? 0.0 : round(deliveryFeePerBag() * $bagCount, 2);
+            $total = round($subtotal + $deliveryFee, 2);
+
+            // Generate a short, URL-safe reference, retrying on any collision.
+            $reference = '';
+            for ($attempt = 0; $attempt < 5; $attempt++) {
+                $candidate = 'CFF-' . date('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+                try {
+                    $db->table('orders')->insert([
+                        'reference' => $candidate,
+                        'user_id' => $userId,
+                        'subtotal' => $subtotal,
+                        'delivery_fee' => $deliveryFee,
+                        'total' => $total,
+                        'payment_method' => 'cod',
+                        'status' => 'pending',
+                        'delivery_address'  => $flatAddress,
+                        'delivery_house'    => $address['delivery_house'] ?: null,
+                        'delivery_street'   => $address['delivery_street'] ?: null,
+                        'delivery_barangay' => $address['delivery_barangay'] ?: null,
+                        'delivery_city'     => $address['delivery_city'] ?: null,
+                        'delivery_landmark' => $address['delivery_landmark'] ?: null,
+                        'contact_number' => $contactStored,
+                        'delivery_notes' => $notes === '' ? null : $notes,
+                        'created_at' => date('Y-m-d H:i:s'),
+                    ]);
+                    $reference = $candidate;
+                    break;
+                } catch (\Throwable $e) {
+                    if ($attempt === 4) {
+                        throw $e;
+                    }
+                }
+            }
+
+            $orderId = (int) $db->insertID();
+
+            foreach ($products as $productId => $line) {
+                $db->table('order_items')->insert([
+                    'order_id' => $orderId,
+                    'product_id' => (int) $productId,
+                    'name' => (string) $line['product']['name'],
+                    'price' => (float) $line['product']['price'],
+                    'qty' => (int) $line['qty'],
+                    'created_at' => date('Y-m-d H:i:s'),
+                ]);
+            }
+
+            foreach ($products as $productId => $line) {
+                $db->table('products')
+                    ->where('id', (int) $productId)
+                    ->update(['stock' => (int) $line['product']['stock'] - (int) $line['qty']]);
+            }
+
+            $db->transComplete();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('critical', 'Checkout failed: ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+
+            $message = 'Checkout failed. Please try again.';
+            if (str_starts_with($e->getMessage(), 'no_longer_available:')) {
+                $message = 'One of your items is no longer available.';
+            } elseif (str_starts_with($e->getMessage(), 'insufficient_stock:')) {
+                $parts = explode(':', $e->getMessage(), 4);
+                $remaining = $parts[2] ?? '0';
+                $name = $parts[3] ?? 'a product';
+                $message = 'Only ' . $remaining . ' left of ' . $name . '.';
+            }
+
+            return redirect()->to('/cart')
+                ->with('error', $message);
+        }
+
+        session()->set('cart', []);
+        session()->remove(['pending_add', 'redirect_url']);
+
+        return redirect()->to('/order/' . $reference)
+            ->with('success', 'Order placed. We will message you to confirm delivery.');
+    }
+
+    /**
+     * Order confirmation.
+     *
+     * Returns the view for the order's owner, but a redirect for a guest or an
+     * unknown reference. The return type must therefore stay open: declaring
+     * `: string` here turns every one of those guard redirects into a TypeError.
+     */
+    public function orderPlaced()
+    {
+        if (! session()->get('logged_in')) {
+            return redirect()->to('/login')->with('error', 'Please log in to view your order.');
+        }
+
+        // String routes do not pass captured segments to the method.
+        $reference = (string) $this->request->getUri()->getSegment(2);
+        if ($reference === '') {
+            return redirect()->to('/cart')->with('error', 'Order not found.');
+        }
+
+        $db = \Config\Database::connect();
+        $order = $db->table('orders')
+            ->where('reference', $reference)
+            ->where('user_id', (int) session()->get('user_id'))
+            ->get()
+            ->getRowArray();
+
+        if (! $order) {
+            return redirect()->to('/cart')->with('error', 'Order not found.');
+        }
+
+        $items = $db->table('order_items')
+            ->where('order_id', (int) $order['id'])
+            ->get()
+            ->getResultArray();
+
+        return view('order_placed', ['order' => $order, 'items' => $items]);
     }
 
     public function contact(): string

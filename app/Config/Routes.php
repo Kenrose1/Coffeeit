@@ -19,6 +19,8 @@ $routes->post('signup', 'Home::signup');
 $routes->post('cart/add', 'Home::cartAdd');
 $routes->post('cart/update', 'Home::cartUpdate');
 $routes->post('cart/remove', 'Home::cartRemove');
+$routes->post('checkout/place', 'Home::checkoutPlace');
+$routes->get('order/([A-Za-z0-9-]+)', 'Home::orderPlaced');
 
 $routes->group('admin', static function ($routes) {
     $routes->get('/', 'Admin::index');
@@ -31,5 +33,6 @@ $routes->group('admin', static function ($routes) {
     $routes->post('products/([0-9]+)/retire', 'Admin::productRetire');
     $routes->post('products/([0-9]+)/restore', 'Admin::productRestore');
     $routes->get('orders', 'Admin::orders');
+    $routes->post('orders/([0-9]+)/status', 'Admin::orderStatus');
     $routes->get('users', 'Admin::users');
 });

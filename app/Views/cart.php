@@ -166,16 +166,80 @@
                 </div>
             </dl>
 
+            <?php
+            $coUser = is_array($user ?? null) ? $user : [];
+            $coAddress = [
+                'delivery_house'    => (string) ($coUser['delivery_house'] ?? ''),
+                'delivery_street'   => (string) ($coUser['delivery_street'] ?? ''),
+                'delivery_barangay' => (string) ($coUser['delivery_barangay'] ?? ''),
+                'delivery_city'     => (string) ($coUser['delivery_city'] ?? ''),
+                'delivery_landmark' => (string) ($coUser['delivery_landmark'] ?? ''),
+            ];
+            $coLegacy  = trim((string) ($coUser['delivery_address'] ?? ''));
+            $coSummary = formatDeliveryAddress($coAddress) ?: $coLegacy;
+            // Flat address only: seed Street so the fields open populated.
+            if (! hasStructuredAddress($coAddress) && $coLegacy !== '') {
+                $coAddress['delivery_street'] = $coLegacy;
+            }
+            $coContact  = (string) ($checkoutFormData['contact_number'] ?? $coUser['contact_number'] ?? '');
+            $coNotes    = (string) ($checkoutFormData['delivery_notes'] ?? '');
+            // A returning customer with an address gets the summary; anyone else
+            // gets the fields, because there is nothing to confirm yet. A failed
+            // submit always shows the fields, so the field behind the error is
+            // never hidden behind the Change toggle.
+            $coShowForm = $coSummary === '' || ! empty($checkoutErrors ?? []);
+            ?>
             <div class="checkout-fields">
-                <label for="co_addr">Delivery address</label>
-                <textarea id="co_addr" name="delivery_address" rows="2" required><?= esc(($checkoutFormData['delivery_address'] ?? ($user->delivery_address ?? ''))) ?></textarea>
+                <div class="checkout-delivery" id="delivery-summary" <?= $coShowForm ? 'hidden' : '' ?>>
+                    <div>
+                        <span class="checkout-delivery-label">Delivering to</span>
+                        <p class="checkout-delivery-line"><?= esc($coSummary) ?></p>
+                        <?php if ($coContact !== ''): ?>
+                            <p class="checkout-delivery-line checkout-delivery-phone"><?= esc($coContact) ?></p>
+                        <?php endif; ?>
+                    </div>
+                    <button type="button" class="checkout-change" id="checkout-change"
+                            aria-expanded="false" aria-controls="delivery-detail">Change</button>
+                </div>
 
-                <label for="co_contact">Contact number</label>
-                <input id="co_contact" name="contact_number" type="tel" required
-                       value="<?= esc(($checkoutFormData['contact_number'] ?? ($user->contact_number ?? ''))) ?>">
+                <div class="checkout-address" id="delivery-detail" <?= $coShowForm ? '' : 'hidden' ?>>
+                    <div class="address-grid">
+                        <div class="field">
+                            <label for="co_house">House / Unit no.</label>
+                            <input id="co_house" name="delivery_house" type="text" autocomplete="address-line2"
+                                   value="<?= esc($coAddress['delivery_house']) ?>">
+                        </div>
+                        <div class="field">
+                            <label for="co_barangay">Barangay</label>
+                            <input id="co_barangay" name="delivery_barangay" type="text" autocomplete="address-line3"
+                                   value="<?= esc($coAddress['delivery_barangay']) ?>">
+                        </div>
+                        <div class="field field--wide">
+                            <label for="co_street">Street / Sitio</label>
+                            <input id="co_street" name="delivery_street" type="text" autocomplete="address-line1"
+                                   value="<?= esc($coAddress['delivery_street']) ?>">
+                        </div>
+                        <div class="field">
+                            <label for="co_city">City / Municipality</label>
+                            <input id="co_city" name="delivery_city" type="text" autocomplete="address-level2"
+                                   value="<?= esc($coAddress['delivery_city']) ?>">
+                        </div>
+                        <div class="field">
+                            <label for="co_landmark">Landmark <span class="field-optional">(optional)</span></label>
+                            <input id="co_landmark" name="delivery_landmark" type="text"
+                                   placeholder="e.g. beside the chapel"
+                                   value="<?= esc($coAddress['delivery_landmark']) ?>">
+                        </div>
+                    </div>
 
-                <label for="co_notes">Delivery notes (optional)</label>
-                <textarea id="co_notes" name="delivery_notes" rows="1"><?= esc(($checkoutFormData['delivery_notes'] ?? '')) ?></textarea>
+                    <label for="co_contact">Contact number</label>
+                    <input id="co_contact" name="contact_number" type="tel" placeholder="0917 555 9999"
+                           <?= $coShowForm ? 'required' : '' ?>
+                           value="<?= esc($coContact) ?>">
+
+                    <label for="co_notes">Delivery notes (optional)</label>
+                    <textarea id="co_notes" name="delivery_notes" rows="1"><?= esc($coNotes) ?></textarea>
+                </div>
             </div>
 
             <p class="checkout-pay">Payment: cash on delivery only. Every order is confirmed before dispatch.</p>

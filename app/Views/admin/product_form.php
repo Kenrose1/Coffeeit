@@ -73,7 +73,7 @@ $value = static function (string $key, $fallback = '') use ($old, $product) {
                 <input class="form-input" type="number" id="p_stock" name="stock" min="0" step="1" required
                        value="<?= esc($value('stock', '0')) ?>">
                 <p class="form-hint">Zero shows as &ldquo;Out of stock&rdquo;.</p>
-            </div>
+            </div>  
 
             <div class="form-field">
                 <label class="form-label" for="p_roast">Roast</label>

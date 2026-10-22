@@ -80,7 +80,10 @@ if (! function_exists('badgeClass')) {
             ],
         ];
 
-        return $map[$badge][$context] ?? '';
+        // The cast matters: a product with no badge has a null value here, and
+        // a null array offset is deprecated as of PHP 8.1 and logged on every
+        // render of a badgeless product.
+        return $map[(string) $badge][$context] ?? '';
     }
 }
 
@@ -203,5 +206,135 @@ if (! function_exists('cartTotals')) {
             'free'     => $free,
             'bagsToFree' => bagsToFreeDelivery($bagCount),
         ];
+    }
+}
+
+if (! function_exists('orderStatusOptions')) {
+    /**
+     * Canonical order lifecycle, in the order an order moves through it.
+     * This is also the whitelist the admin status handler validates against,
+     * so adding a state here is the only change needed to accept it.
+     *
+     * @return list<string>
+     */
+    function orderStatusOptions(): array
+    {
+        return ['pending', 'confirmed', 'delivered', 'cancelled'];
+    }
+}
+
+if (! function_exists('orderStatusLabel')) {
+    /**
+     * Display label for a stored order status. Returns '' for anything
+     * unrecognised so callers can skip rendering rather than print an
+     * internal value to a customer.
+     */
+    function orderStatusLabel(?string $status): string
+    {
+        return match ($status) {
+            'pending'   => 'Pending',
+            'confirmed' => 'Confirmed',
+            'delivered' => 'Delivered',
+            'cancelled' => 'Cancelled',
+            default     => '',
+        };
+    }
+}
+
+if (! function_exists('statusPillClass')) {
+    /**
+     * CSS classes for an order status pill, or '' when the status is unknown.
+     * The storefront and the admin table share one definition so a status can
+     * never render with two different colours.
+     */
+    function statusPillClass(?string $status): string
+    {
+        return in_array($status, orderStatusOptions(), true)
+            ? 'status-pill status-' . $status
+            : '';
+    }
+}
+
+if (! function_exists('normalizeContactNumber')) {
+    /**
+     * Reduce a typed phone number to digits, converting the +63 country form
+     * to the local 0 prefix so every stored number reads the same way.
+     */
+    function normalizeContactNumber(?string $value): string
+    {
+        $digits = preg_replace('/[^0-9+]/', '', (string) $value);
+
+        if (str_starts_with($digits, '+63')) {
+            $digits = '0' . substr($digits, 3);
+        } elseif (str_starts_with($digits, '63') && strlen($digits) === 12) {
+            $digits = '0' . substr($digits, 2);
+        }
+
+        return (string) $digits;
+    }
+}
+
+if (! function_exists('isValidContactNumber')) {
+    /**
+     * Accept a local mobile or landline-style number: ten or eleven digits
+     * starting with 0. Deliberately not stricter — a real stored number here
+     * is 0991312323 (ten digits), and rejecting the numbers already on file
+     * would be worse than accepting a slightly loose format.
+     *
+     * This lives here because both the profile save and checkout validate the
+     * same field, and the rule must not drift between them.
+     */
+    function isValidContactNumber(?string $value): bool
+    {
+        return (bool) preg_match('/^0\d{9,10}$/', normalizeContactNumber($value));
+    }
+}
+
+if (! function_exists('formatDeliveryAddress')) {
+    /**
+     * Compose a human-readable address from the structured columns, falling
+     * back to the flat column for rows saved before the split.
+     *
+     * @param array<string, mixed> $row
+     */
+    function formatDeliveryAddress(array $row): string
+    {
+        $parts = array_values(array_filter([
+            trim((string) ($row['delivery_house'] ?? '')),
+            trim((string) ($row['delivery_street'] ?? '')),
+            trim((string) ($row['delivery_barangay'] ?? '')),
+            trim((string) ($row['delivery_city'] ?? '')),
+        ], static fn (string $part): bool => $part !== ''));
+
+        if ($parts === []) {
+            return trim((string) ($row['delivery_address'] ?? ''));
+        }
+
+        return implode(', ', $parts);
+    }
+}
+
+if (! function_exists('hasStructuredAddress')) {
+    /**
+     * True when any structured address column holds a value. Used to decide
+     * whether the form shows the grid or first offers to split the flat text.
+     *
+     * @param array<string, mixed>|object|null $row
+     */
+    function hasStructuredAddress(array|object|null $row): bool
+    {
+        if ($row === null) {
+            return false;
+        }
+
+        $row = (array) $row;
+
+        foreach (['delivery_house', 'delivery_street', 'delivery_barangay', 'delivery_city'] as $field) {
+            if (trim((string) ($row[$field] ?? '')) !== '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
