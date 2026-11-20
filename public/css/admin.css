@@ -524,6 +524,36 @@
   color: #fff;
 }
 
+.admin-danger-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid rgba(185, 28, 28, 0.28);
+  border-radius: var(--radius-md);
+  background: rgba(185, 28, 28, 0.04);
+}
+
+.admin-danger-zone h2 {
+  margin: 0 0 0.3rem;
+  color: #991b1b;
+  font-size: 1rem;
+}
+
+.admin-danger-zone p {
+  max-width: 46rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.admin-danger-zone form {
+  flex-shrink: 0;
+}
+
 .admin-row--retired td {
   opacity: 0.5;
 }
@@ -614,5 +644,15 @@
 @media (max-width: 640px) {
   .form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .admin-danger-zone {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-danger-zone form,
+  .admin-danger-zone .admin-btn {
+    width: 100%;
   }
 }

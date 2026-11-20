@@ -131,4 +131,17 @@ $value = static function (string $key, $fallback = '') use ($old, $product) {
         </div>
     </form>
 </div>
+<?php if ($isEdit): ?>
+    <section class="admin-danger-zone" aria-labelledby="danger-zone-title">
+        <div>
+            <h2 id="danger-zone-title">Danger zone</h2>
+            <p>Permanently delete this product only if it has never appeared in an order. Use Retire to hide a product while keeping it restorable.</p>
+        </div>
+        <form method="post" action="<?= base_url('admin/products/' . (int) $product['id'] . '/delete') ?>">
+            <?= csrf_field() ?>
+            <button type="submit" class="admin-btn admin-btn--danger"
+                    data-confirm="Permanently delete <?= esc($product['name']) ?>? This cannot be undone.">Delete permanently</button>
+        </form>
+    </section>
+<?php endif; ?>
 <?= $this->endSection() ?>

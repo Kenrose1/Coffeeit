@@ -564,6 +564,71 @@ class Admin extends BaseController
     }
 
     /**
+     * Permanently remove an unused, already-retired product.
+     *
+     * Order items intentionally keep product_id nullable so historical order
+     * snapshots survive this operation. Products that appear in order history
+     * are still protected here because deleting a real catalog item would make
+     * the admin's product history harder to understand. Retire is the normal
+     * reversible removal action.
+     */
+    public function productDelete($id = null)
+    {
+        if ($response = $this->requireAdmin()) {
+            return $response;
+        }
+
+        $id = (int) ($id ?? $this->request->getUri()->getSegment(3));
+        $db = \Config\Database::connect();
+        $product = $this->findProduct($id);
+
+        if ($product === null) {
+            return redirect()->to('/admin/products')->with('error', 'Product not found.');
+        }
+
+        if ((int) ($product['is_active'] ?? 1) === 1) {
+            return redirect()->to('/admin/products/' . $id . '/edit')
+                ->with('error', 'Retire the product before permanently deleting it.');
+        }
+
+        $usedInOrders = $db->table('order_items')
+            ->where('product_id', $id)
+            ->countAllResults();
+
+        if ($usedInOrders > 0) {
+            return redirect()->to('/admin/products/' . $id . '/edit')
+                ->with('error', 'This product appears in order history and cannot be permanently deleted. Retire it instead.');
+        }
+
+        try {
+            $db->transException(true)->transStart();
+            $db->table('products')->where('id', $id)->delete();
+            $db->transComplete();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('critical', 'Product delete failed: ' . $e->getMessage()
+                . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+
+            return redirect()->to('/admin/products/' . $id . '/edit')
+                ->with('error', 'Could not delete the product. Please try again.');
+        }
+
+        // The filename is generated from the product slug, but basename keeps
+        // this cleanup constrained to the uploads directory even if old data
+        // contains an unexpected value.
+        if (! empty($product['image'])) {
+            $imagePath = FCPATH . 'uploads' . DIRECTORY_SEPARATOR . 'products'
+                . DIRECTORY_SEPARATOR . basename((string) $product['image']);
+            if (is_file($imagePath)) {
+                @unlink($imagePath);
+            }
+        }
+
+        return redirect()->to('/admin/products')
+            ->with('success', $product['name'] . ' was permanently deleted.');
+    }
+
+    /**
      * @return array<string, mixed>|null
      */
     private function findProduct(int $id): ?array
