@@ -43,7 +43,7 @@
                 <h2 id="contact-methods-title">Choose the channel that suits you</h2>
             </div>
             <div class="contact-method-grid">
-                <a class="contact-method" href="mailto:kenneth@coffeeit.ph">
+                <a class="contact-method" href="mailto:arestudioa3@gmail.com">
                     <span class="contact-method-label">Email</span>
                     <strong>arestudioa3@gmail.com</strong>
                     <span class="contact-method-action">Send an email <span aria-hidden="true">&rarr;</span></span>

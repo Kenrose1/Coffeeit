@@ -1,3 +1,11 @@
+<?php
+/**
+ * @var array<string, mixed> $user
+ * @var array<string, string> $errors
+ * @var array<string, mixed> $old
+ * @var string $action
+ */
+?>
 <?= $this->extend('admin/layout') ?>
 
 <?= $this->section('content') ?>

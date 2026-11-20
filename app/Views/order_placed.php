@@ -1,3 +1,9 @@
+<?php
+/**
+ * @var array<string, mixed> $order
+ * @var list<array<string, mixed>> $items
+ */
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>

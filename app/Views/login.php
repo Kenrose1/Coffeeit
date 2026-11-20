@@ -1,3 +1,8 @@
+<?php
+/**
+ * @var array<string, string> $errors
+ */
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>

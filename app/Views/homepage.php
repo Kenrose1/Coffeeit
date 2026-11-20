@@ -1,3 +1,8 @@
+<?php
+/**
+ * @var list<array<string, mixed>> $products
+ */
+?>
 <!DOCTYPE html>
 <html lang="en">
 

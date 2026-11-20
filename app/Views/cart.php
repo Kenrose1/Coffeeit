@@ -3,6 +3,9 @@
 /**
  * @var list<array<string, mixed>> $lines
  * @var array{subtotal: float, bagCount: int, delivery: float, total: float, free: bool, bagsToFree: int} $totals
+ * @var array<string, mixed>|null $user
+ * @var array<string, string> $checkoutErrors
+ * @var array<string, string> $checkoutFormData
  */
 
 ?>

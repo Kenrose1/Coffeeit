@@ -1,3 +1,11 @@
+<?php
+/**
+ * @var object|null $user
+ * @var list<array<string, mixed>> $orders
+ * @var array<string, string> $errors
+ * @var array<string, mixed> $old
+ */
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>

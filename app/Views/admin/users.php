@@ -1,3 +1,8 @@
+<?php
+/**
+ * @var list<array<string, mixed>> $users
+ */
+?>
 <?= $this->extend('admin/layout') ?>
 
 <?= $this->section('content') ?>
