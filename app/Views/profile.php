@@ -11,6 +11,7 @@
 <body>
     <?= $this->include('partials/nav') ?>
     <main class="container profile-page">
+        <p class="profile-eyebrow">Your account</p>
         <div class="profile-card">
             <span class="profile-avatar" aria-hidden="true"><?= esc(strtoupper(substr($user->name ?? '?', 0, 1))) ?></span>
             <div class="profile-info">
@@ -20,7 +21,7 @@
                     <p class="profile-meta">Member since <?= esc(date('F Y', strtotime($user->created_at))) ?></p>
                 <?php endif; ?>
             </div>
-            <a href="/logout" class="btn-view-all profile-logout">Log Out</a>
+            <a href="/logout" class="profile-logout">Log out</a>
         </div>
         <?php if (session()->getFlashdata('success')): ?>
             <div class="flash-success"><?= session()->getFlashdata('success') ?></div>
@@ -33,18 +34,34 @@
             </div>
         <?php endif; ?>
         <div class="profile-edit">
-            <h2>Edit information</h2>
+            <div class="profile-section-intro">
+                <h2>Account details</h2>
+                <p>Keep your contact information current so each order reaches the right place.</p>
+            </div>
             <form method="post" action="/profile">
                 <?= csrf_field() ?>
-                <label for="edit_name">Name</label>
-                <input type="text" id="edit_name" name="name" required autocomplete="name"
-                       value="<?= esc($old['name'] ?? $user->name ?? '') ?>">
-                <label for="edit_email">Email</label>
-                <input type="email" id="edit_email" name="email" required autocomplete="email"
-                       value="<?= esc($old['email'] ?? $user->email ?? '') ?>">
+                <div class="profile-form-grid">
+                    <div class="profile-form-field">
+                        <label for="edit_name">Name</label>
+                        <input type="text" id="edit_name" name="name" required autocomplete="name"
+                               value="<?= esc($old['name'] ?? $user->name ?? '') ?>">
+                    </div>
+                    <div class="profile-form-field">
+                        <label for="edit_email">Email</label>
+                        <input type="email" id="edit_email" name="email" required autocomplete="email"
+                               value="<?= esc($old['email'] ?? $user->email ?? '') ?>">
+                    </div>
+                    <div class="profile-form-field profile-form-field--full">
+                        <label for="edit_contact">Contact number</label>
+                        <input type="tel" id="edit_contact" name="contact_number" autocomplete="tel"
+                               placeholder="0917 555 9999"
+                               class="<?= isset($errors['contact_number']) ? 'field-invalid' : '' ?>"
+                               value="<?= esc($old['contact_number'] ?? $user->contact_number ?? '') ?>">
+                    </div>
+                </div>
 
                 <h3>Delivery details</h3>
-                <p class="field-hint">We bring your coffee here, and we use it to reach you. Change it any time at checkout.</p>
+                <p class="field-hint">Used for delivery and order updates. You can change it at checkout.</p>
                 <?php
                 $addr = [
                     'delivery_house'    => $old['delivery_house']    ?? $user->delivery_house    ?? '',
@@ -100,17 +117,18 @@
                 <?php if ($legacyUpsell): ?>
                     <p class="field-hint field-hint--notice">Your saved address was placed in Street. Split it into the fields above when you can.</p>
                 <?php endif; ?>
-                <label for="edit_contact">Contact number</label>
-                <input type="tel" id="edit_contact" name="contact_number" autocomplete="tel"
-                       placeholder="0917 555 9999"
-                       class="<?= isset($errors['contact_number']) ? 'field-invalid' : '' ?>"
-                       value="<?= esc($old['contact_number'] ?? $user->contact_number ?? '') ?>">
 
-                <button type="submit" class="btn-view-all">Save Changes</button>
+                <div class="profile-form-actions">
+                    <button type="submit" class="btn-view-all">Save profile</button>
+                    <span class="profile-form-note">Changes apply to your next order.</span>
+                </div>
             </form>
         </div>
         <div class="profile-orders">
-            <h2>Order history</h2>
+            <div class="profile-section-intro">
+                <h2>Order history</h2>
+                <p>Your recent CoffeeIT orders and their current status.</p>
+            </div>
             <?php if (empty($orders)): ?>
                 <p>No orders yet. Your roast-to-order history will appear here.</p>
             <?php else: ?>
