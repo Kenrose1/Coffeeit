@@ -9,29 +9,43 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="CoffeeIT products">
-    <title>Products - CoffeeIT</title>
+    <meta name="description" content="Browse CoffeeIT freshly roasted coffee by roast level, origin, tasting notes, and brew method. Delivery available in Cebu.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Shop Coffee | CoffeeIT">
+    <meta property="og:description" content="Choose freshly roasted CoffeeIT coffee by roast level, origin, tasting notes, and brew method.">
+    <meta property="og:url" content="<?= esc(base_url('products')) ?>">
+    <meta property="og:image" content="<?= esc(base_url('images/Coffee.png')) ?>">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Shop Coffee | CoffeeIT">
+    <meta name="twitter:description" content="Choose freshly roasted CoffeeIT coffee by roast level, origin, tasting notes, and brew method.">
+    <meta name="twitter:image" content="<?= esc(base_url('images/Coffee.png')) ?>">
+    <title>Shop Coffee | CoffeeIT</title>
     <link rel="stylesheet" href="<?= base_url('css/design-system.css') ?>">
     <link rel="stylesheet" href="<?= base_url('css/components.css') ?>">
 </head>
 
 <body class="products-body">
     <?= $this->include('partials/nav') ?>
-    <div class="about-banner">
+    <div class="about-banner products-catalog-banner">
         <div class="container">
             <p class="about-eyebrow">Shop</p>
-            <h1>Find your blend.</h1>
+            <h1>Find your next roast.</h1>
+            <p class="products-banner-lead">Browse by roast, origin, or the way you brew.</p>
         </div>
     </div>
     <main id="main-content" class="container">
-        <div class="products-toolbar">
+        <section class="catalog-controls" aria-labelledby="catalog-controls-title">
+            <div class="catalog-controls-heading">
+                <p class="catalog-kicker">The collection</p>
+                <h2 id="catalog-controls-title">Choose your coffee</h2>
+            </div>
             <div class="search-bar">
-                <!-- Change in the future for Search Icon Image -->
+                <label class="sr-only" for="search_input">Search the coffee collection</label>
                 <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input type="search" id="search_input" placeholder="Search roasts, origins, brew methods…" aria-label="Search products" autocomplete="off">
                 <button type="button" class="search-btn" id="search_btn">Search</button>
             </div>
-        </div>
+        </section>
 
         <?php $counts = roastCount($products); ?>
         <div class="roast-filters" id="roast_filters" role="group" aria-label="Filter products by roast level">
@@ -45,7 +59,7 @@
             <?php endforeach; ?>
         </div>
 
-        <p class="catalog-count" id="catalog_count" aria-hidden="true" hidden></p>
+        <p class="catalog-count" id="catalog_count" aria-live="polite" hidden></p>
 
         <div class="product-grid product-grid--catalog" id="catalog_grid">
             <?php foreach ($products as $product): ?>
@@ -66,17 +80,29 @@
                     <div class="product-img-wrap">
                         <img src="<?= productImageUrl($product['image']) ?>" alt="<?= esc($product['name']) ?>" class="product-img">
                     </div>
-                    <h3><?= esc($product['name']) ?></h3>
-                    <p class="product-price"><?= esc(formatPrice($product['price'])) ?></p>
-                    <p class="product-desc"><?= esc($product['description']) ?></p>
-                    <?php if (roastLabel($product['roast']) !== ''): ?>
-                    <p class="product-roast"><?= esc(roastLabel($product['roast'])) ?></p>
-                    <?php endif; ?>
+                    <div class="product-card-copy">
+                        <div class="product-card-heading">
+                            <h3><?= esc($product['name']) ?></h3>
+                            <p class="product-price"><?= esc(formatPrice($product['price'])) ?></p>
+                        </div>
+                        <p class="product-desc"><?= esc($product['description']) ?></p>
+                        <div class="product-card-meta">
+                            <?php if (roastLabel($product['roast']) !== ''): ?>
+                                <span><?= esc(roastLabel($product['roast'])) ?></span>
+                            <?php endif; ?>
+                            <?php if (! empty($product['origin'])): ?>
+                                <span><?= esc($product['origin']) ?></span>
+                            <?php endif; ?>
+                            <?php if (! empty($product['brew'])): ?>
+                                <span><?= esc($product['brew']) ?></span>
+                            <?php endif; ?>
+                        </div>
+                    </div>
 
                     <form method="post" action="/cart/add" class="cart-add-form">
                         <?= csrf_field() ?>
                         <input type="hidden" name="product_id" value="<?= esc($product['id']) ?>">
-                        <button type="submit" class="cart-add-btn">Add to cart</button>
+                        <button type="submit" class="cart-add-btn">Add to cart <span aria-hidden="true">&rarr;</span></button>
                     </form>
                     </article>
             <?php endforeach; ?>
