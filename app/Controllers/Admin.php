@@ -43,6 +43,7 @@ class Admin extends BaseController
         $productCount = $db->table('products')->countAllResults();
         $outOfStock = $db->table('products')->where('stock', 0)->countAllResults();
         $orderCount = $db->table('orders')->countAllResults();
+        $cancelledCount = $db->table('orders')->where('status', 'cancelled')->countAllResults();
         $revenue = (float) $db->table('orders')
             ->selectSum('total')
             ->where('status !=', 'cancelled')
@@ -58,16 +59,73 @@ class Admin extends BaseController
         ];
 
         $activity = [
-            ['text' => 'Order system not connected yet. Activity will appear here.', 'time' => 'Not yet'],
             [
                 'text' => $outOfStock > 0
                     ? $outOfStock . ' of ' . $productCount . ' products are out of stock.'
                     : 'Every product is currently in stock.',
                 'time' => 'Catalog',
             ],
+            [
+                'text' => $cancelledCount > 0
+                    ? $cancelledCount . ' cancelled order' . ($cancelledCount === 1 ? '' : 's') . ' in order history.'
+                    : 'No cancelled orders in order history.',
+                'time' => 'Orders',
+            ],
         ];
 
-        return view('admin/overview', ['title' => 'Overview', 'stats' => $stats, 'activity' => $activity]);
+        $recentOrders = $db->table('orders')
+            ->select('orders.reference, orders.status, orders.total, orders.created_at, users.name AS customer_name')
+            ->join('users', 'users.id = orders.user_id', 'left')
+            ->orderBy('orders.id', 'DESC')
+            ->limit(5)
+            ->get()
+            ->getResultArray();
+
+        $attention = [];
+        if ($outOfStock > 0) {
+            $outOfStockNames = $db->table('products')
+                ->select('name')
+                ->where('stock', 0)
+                ->where('is_active', 1)
+                ->orderBy('id', 'ASC')
+                ->limit(3)
+                ->get()
+                ->getResultArray();
+
+            $attention[] = [
+                'label' => 'Stock',
+                'title' => 'Restocking needed',
+                'detail' => implode(', ', array_column($outOfStockNames, 'name')),
+                'href' => base_url('admin/products'),
+                'tone' => 'warning',
+            ];
+        }
+        if ($cancelledCount > 0) {
+            $attention[] = [
+                'label' => 'Orders',
+                'title' => 'Review cancellations',
+                'detail' => $cancelledCount . ' cancelled order' . ($cancelledCount === 1 ? '' : 's') . ' recorded',
+                'href' => base_url('admin/orders'),
+                'tone' => 'neutral',
+            ];
+        }
+        if ($attention === []) {
+            $attention[] = [
+                'label' => 'Status',
+                'title' => 'All clear',
+                'detail' => 'No catalog or order issues need attention',
+                'href' => base_url('admin/products'),
+                'tone' => 'success',
+            ];
+        }
+
+        return view('admin/overview', [
+            'title' => 'Overview',
+            'stats' => $stats,
+            'activity' => $activity,
+            'recentOrders' => $recentOrders,
+            'attention' => $attention,
+        ]);
     }
 
     public function products()

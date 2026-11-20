@@ -42,7 +42,7 @@
             <div class="contact-section-heading">
                 <h2 id="contact-methods-title">Choose the channel that suits you</h2>
             </div>
-            <div class="contact-method-grid">
+        <div class="contact-method-grid">
                 <a class="contact-method" href="mailto:arestudioa3@gmail.com">
                     <span class="contact-method-label">Email</span>
                     <strong>arestudioa3@gmail.com</strong>
