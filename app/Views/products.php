@@ -40,7 +40,6 @@
                 <h2 id="catalog-controls-title">Choose your coffee</h2>
             </div>
             <div class="search-bar">
-                <label class="sr-only" for="search_input">Search the coffee collection</label>
                 <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                 <input type="search" id="search_input" placeholder="Search roasts, origins, brew methods…" aria-label="Search products" autocomplete="off">
                 <button type="button" class="search-btn" id="search_btn">Search</button>
