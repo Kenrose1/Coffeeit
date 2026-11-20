@@ -11,7 +11,7 @@
 <body class="admin-body">
     <div class="admin-shell">
         <?= $this->include('admin/partials/sidebar') ?>
-        <main class="admin-main">
+        <main id="main-content" class="admin-main">
             <header class="admin-topbar">
                 <p class="admin-eyebrow">CoffeeIT Admin</p>
                 <h1><?= esc($title ?? 'Roastery Dashboard') ?></h1>

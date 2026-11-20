@@ -18,7 +18,7 @@
 </head>
 <body>
     <?= $this->include('partials/nav') ?>
-    <main class="container cart-page">
+    <main id="main-content" class="container cart-page">
         <?php if (session()->getFlashdata('success')): ?>
             <div class="flash-success"><?= esc(session()->getFlashdata('success')) ?></div>
         <?php endif; ?>

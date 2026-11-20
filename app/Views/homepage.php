@@ -12,7 +12,7 @@
 
 <body class="home-body">
     <?= $this->include('partials/nav') ?>
-    <main class="container">
+    <main id="main-content" class="container">
         <?php if (session()->getFlashdata('success')): ?>
             <div class="flash-success">
                 <?= session()->getFlashdata('success') ?>

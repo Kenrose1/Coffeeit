@@ -18,7 +18,7 @@
             <h1>Find your blend.</h1>
         </div>
     </div>
-    <main class="container">
+    <main id="main-content" class="container">
         <div class="products-toolbar">
             <div class="search-bar">
                 <!-- Change in the future for Search Icon Image -->

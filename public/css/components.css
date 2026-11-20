@@ -906,7 +906,7 @@
   opacity: 0.82;
 }
 
-.contact-visual span {
+.contact-visual figcaption {
   position: absolute;
   right: 1rem;
   bottom: 1rem;

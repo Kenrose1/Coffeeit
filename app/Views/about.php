@@ -16,7 +16,7 @@
             <h1>Coffee, roasted right.</h1>
         </div>
     </div>
-    <main class="container about-page">
+    <main id="main-content" class="container about-page">
         <p class="about-lead">CoffeeIT was founded by <strong>Kenneth E. Rosell</strong> to move beyond stale, mass-market supermarket beans and bring fresh, roast-to-order specialty coffee straight to coffee lovers.</p>
         <p>Roasted in <strong>Cabancalan, Mandaue City, Cebu</strong>, every batch is crafted as an artisanal experience, celebrating single-origin flavors, tailored precisely to how each customer brews.</p>
 

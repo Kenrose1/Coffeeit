@@ -1,3 +1,4 @@
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <nav class="site-nav" aria-label="Primary">
     <a class="brand" href="/">
         <img src="<?= base_url('images/logo.jpg') ?>" alt="CoffeeIT logo" width="40" height="40">

@@ -11,7 +11,7 @@
 </head>
 <body class="auth-body">
     <?= $this->include('partials/nav') ?>
-    <main class="container">
+    <main id="main-content" class="container">
         <div class="auth-card">
             <h1>Sign Up</h1>
 

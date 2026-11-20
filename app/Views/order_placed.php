@@ -39,7 +39,7 @@
     $showCod = in_array($status, ['pending', 'confirmed'], true);
     ?>
     <?= $this->include('partials/nav') ?>
-    <main class="container order-page">
+    <main id="main-content" class="container order-page">
         <div class="order-confirmed">
             <div class="status-bezel">
                 <div class="status-bezel__core">

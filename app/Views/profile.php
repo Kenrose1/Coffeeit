@@ -10,7 +10,7 @@
 </head>
 <body>
     <?= $this->include('partials/nav') ?>
-    <main class="container profile-page">
+    <main id="main-content" class="container profile-page">
         <p class="profile-eyebrow">Your account</p>
         <div class="profile-card">
             <span class="profile-avatar" aria-hidden="true"><?= esc(strtoupper(substr($user->name ?? '?', 0, 1))) ?></span>
