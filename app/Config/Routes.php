@@ -35,4 +35,6 @@ $routes->group('admin', static function ($routes) {
     $routes->get('orders', 'Admin::orders');
     $routes->post('orders/([0-9]+)/status', 'Admin::orderStatus');
     $routes->get('users', 'Admin::users');
+    $routes->get('users/([0-9]+)/edit', 'Admin::userEdit');
+    $routes->post('users/([0-9]+)', 'Admin::userUpdate');
 });

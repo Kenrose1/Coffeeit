@@ -226,7 +226,7 @@ class Admin extends BaseController
             return $response;
         }
         $rows = \Config\Database::connect()->table('users')
-            ->select('id, name, email, created_at, is_admin')
+            ->select('id, name, email, created_at, is_admin, contact_number, delivery_address')
             ->orderBy('id', 'ASC')
             ->get()->getResultArray();
 
@@ -242,10 +242,125 @@ class Admin extends BaseController
                     : 'Not set',
                 'role'     => $isAdmin ? 'Admin' : 'Customer',
                 'is_admin' => $isAdmin,
+                'contact_number' => $row['contact_number'] ?? '',
+                'delivery_address' => $row['delivery_address'] ?? '',
             ];
         }, $rows);
 
         return view('admin/users', ['title' => 'Users', 'users' => $users]);
+    }
+
+    public function userEdit($id = null)
+    {
+        if ($response = $this->requireAdmin()) {
+            return $response;
+        }
+        helper('catalog');
+
+        $id = (int) ($id ?? $this->request->getUri()->getSegment(3));
+        $user = \Config\Database::connect()->table('users')
+            ->select('id, name, email, is_admin, contact_number, delivery_address, '
+                . 'delivery_house, delivery_street, delivery_barangay, delivery_city, delivery_landmark, created_at')
+            ->where('id', $id)->get()->getRowArray();
+
+        if ($user === null) {
+            return redirect()->to('/admin/users')->with('error', 'User not found.');
+        }
+
+        return view('admin/user_form', [
+            'title' => 'Edit User', 'user' => $user, 'errors' => [], 'old' => [],
+            'action' => base_url('admin/users/' . $id),
+        ]);
+    }
+
+    public function userUpdate($id = null)
+    {
+        if ($response = $this->requireAdmin()) {
+            return $response;
+        }
+        helper('catalog');
+
+        $id = (int) ($id ?? $this->request->getUri()->getSegment(3));
+        $db = \Config\Database::connect();
+        $user = $db->table('users')
+            ->select('id, name, email, is_admin, contact_number, delivery_address, '
+                . 'delivery_house, delivery_street, delivery_barangay, delivery_city, delivery_landmark, created_at')
+            ->where('id', $id)->get()->getRowArray();
+
+        if ($user === null) {
+            return redirect()->to('/admin/users')->with('error', 'User not found.');
+        }
+
+        $name = trim((string) $this->request->getPost('name'));
+        $email = trim((string) $this->request->getPost('email'));
+        $contact = trim((string) $this->request->getPost('contact_number'));
+        $role = (string) $this->request->getPost('role');
+        $password = (string) $this->request->getPost('password');
+        $address = [
+            'delivery_house' => trim((string) $this->request->getPost('delivery_house')),
+            'delivery_street' => trim((string) $this->request->getPost('delivery_street')),
+            'delivery_barangay' => trim((string) $this->request->getPost('delivery_barangay')),
+            'delivery_city' => trim((string) $this->request->getPost('delivery_city')),
+            'delivery_landmark' => trim((string) $this->request->getPost('delivery_landmark')),
+        ];
+
+        $errors = [];
+        if ($name === '') $errors['name'] = 'Name is required.';
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $errors['email'] = 'Enter a valid email address.';
+        }
+        if (! in_array($role, ['customer', 'admin'], true)) $errors['role'] = 'Choose a valid role.';
+        if ($contact !== '' && ! isValidContactNumber($contact)) {
+            $errors['contact_number'] = 'Enter a valid contact number.';
+        }
+        if ($address['delivery_house'] !== '' && $address['delivery_street'] === '') {
+            $errors['delivery_street'] = 'Add the street for the house or unit number.';
+        }
+        foreach ([
+            'delivery_house' => 30, 'delivery_street' => 150,
+            'delivery_barangay' => 100, 'delivery_city' => 100,
+            'delivery_landmark' => 150,
+        ] as $field => $limit) {
+            if (mb_strlen($address[$field]) > $limit) $errors[$field] = 'Maximum ' . $limit . ' characters.';
+        }
+        if ($password !== '' && strlen($password) < 8) {
+            $errors['password'] = 'Password must be at least 8 characters.';
+        }
+
+        if ($db->table('users')->where('email', $email)->where('id !=', $id)->get()->getRow()) {
+            $errors['email'] = 'Email already registered.';
+        }
+
+        $isSelf = $id === (int) session()->get('user_id');
+        if ($isSelf && $role !== 'admin') {
+            $errors['role'] = 'You cannot remove your own administrator access.';
+        }
+
+        if ($errors !== []) {
+            return view('admin/user_form', [
+                'title' => 'Edit User', 'user' => $user, 'errors' => $errors,
+                'old' => $this->request->getPost(), 'action' => base_url('admin/users/' . $id),
+            ]);
+        }
+
+        $data = [
+            'name' => $name, 'email' => $email,
+            'is_admin' => $role === 'admin' ? 1 : 0,
+            'contact_number' => $contact === '' ? null : normalizeContactNumber($contact),
+            'delivery_address' => formatDeliveryAddress($address) ?: null,
+            'delivery_house' => $address['delivery_house'] ?: null,
+            'delivery_street' => $address['delivery_street'] ?: null,
+            'delivery_barangay' => $address['delivery_barangay'] ?: null,
+            'delivery_city' => $address['delivery_city'] ?: null,
+            'delivery_landmark' => $address['delivery_landmark'] ?: null,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ];
+        if ($password !== '') $data['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+
+        $db->table('users')->where('id', $id)->update($data);
+        if ($isSelf) session()->set(['user_name' => $name, 'user_email' => $email, 'is_admin' => 1]);
+
+        return redirect()->to('/admin/users')->with('success', $name . ' was updated.');
     }
 
     // ------------------------------------------------------------------
