@@ -1,11 +1,27 @@
 {
   "version": 2,
   "skills": {
+    "accessibility": {
+      "source": "addyosmani/web-quality-skills",
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "sourceType": "github",
+      "skillPath": "skills/accessibility/SKILL.md",
+      "computedHash": "c668809f5df57feb87cc06f1bc37fb340d1d92e26bacb6edbeab9258d22e76a5",
+      "installMode": "copy"
+    },
     "brandkit": {
       "source": "Leonxlnx/taste-skill",
       "sourceType": "github",
       "skillPath": "skills/brandkit/SKILL.md",
       "computedHash": "c89a5763a53a705a6fb3a3af83796b10d2aa05faf7b8b8fe1db0589c454ba80e"
+    },
+    "codeigniter": {
+      "source": "yasserstudio/codeigniter-skills",
+      "commit": "19acc9fff91807d761f2296bae51165ebad761c1",
+      "sourceType": "github",
+      "skillPath": "skills/codeigniter/SKILL.md",
+      "computedHash": "f24d7d92ca280364c070bf1461c6b3de0298f99a0e6b5c74fd7cd6175ab9fa68",
+      "installMode": "copy"
     },
     "design-taste-frontend": {
       "source": "Leonxlnx/taste-skill",
@@ -50,6 +66,14 @@
       "sourceType": "github",
       "skillPath": "skills/redesign-skill/SKILL.md",
       "computedHash": "a462c359ad5d5d2d96d18f9c1d2abefdf08318a1ec78f7852660d51ae098be4f"
+    },
+    "seo": {
+      "source": "addyosmani/web-quality-skills",
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "sourceType": "github",
+      "skillPath": "skills/seo/SKILL.md",
+      "computedHash": "fa30e94756c5c40663f4527e8220a985393abbe3a6256e43d02589948027467e",
+      "installMode": "copy"
     },
     "stitch-design-taste": {
       "source": "Leonxlnx/taste-skill",
