@@ -1,7 +1,27 @@
 <?php
 /**
  * @var list<array<string, mixed>> $products
+ * @var string $searchTerm
+ * @var string $activeRoast
+ * @var array<string, int> $roastCounts
+ * @var int $totalProducts
  */
+$searchTerm    = $searchTerm ?? '';
+$activeRoast   = $activeRoast ?? '';
+$roastCounts   = $roastCounts ?? roastCount($products);
+$totalProducts = $totalProducts ?? count($products);
+
+$filterUrl = static function (string $roast) use ($searchTerm): string {
+    $params = [];
+    if ($searchTerm !== '') {
+        $params['q'] = $searchTerm;
+    }
+    if ($roast !== 'all') {
+        $params['roast'] = $roast;
+    }
+
+    return base_url('products') . ($params === [] ? '' : '?' . http_build_query($params));
+};
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -39,39 +59,35 @@
                 <p class="catalog-kicker">The collection</p>
                 <h2 id="catalog-controls-title">Choose your coffee</h2>
             </div>
-            <div class="search-bar">
+            <form class="search-bar" method="get" action="<?= esc(base_url('products')) ?>" role="search">
                 <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="search" id="search_input" placeholder="Search roasts, origins, brew methods…" aria-label="Search products" autocomplete="off">
-                <button type="button" class="search-btn" id="search_btn">Search</button>
-            </div>
+                <input type="search" id="search_input" name="q" value="<?= esc($searchTerm) ?>" placeholder="Search roasts, origins, brew methods…" aria-label="Search products" autocomplete="off">
+                <?php if ($activeRoast !== ''): ?>
+                    <input type="hidden" name="roast" value="<?= esc($activeRoast) ?>">
+                <?php endif; ?>
+                <button type="submit" class="search-btn" id="search_btn">Search</button>
+            </form>
         </section>
 
-        <?php $counts = roastCount($products); ?>
         <div class="roast-filters" id="roast_filters" role="group" aria-label="Filter products by roast level">
-            <button type="button" class="roast-chip is-active" data-roast="all" aria-pressed="true">
-                All<span class="roast-chip-count"><?= count($products) ?></span>
-            </button>
+            <a href="<?= esc($filterUrl('all')) ?>" class="roast-chip <?= $activeRoast === '' ? 'is-active' : '' ?>" <?= $activeRoast === '' ? 'aria-current="page"' : '' ?>>
+                All<span class="roast-chip-count"><?= $totalProducts ?></span>
+            </a>
             <?php foreach (roastOptions() as $roast): ?>
-                <button type="button" class="roast-chip" data-roast="<?= esc($roast) ?>" aria-pressed="false">
-                    <?= esc(roastLabel($roast)) ?><span class="roast-chip-count"><?= (int) $counts[$roast] ?></span>
-                </button>
+                <a href="<?= esc($filterUrl($roast)) ?>" class="roast-chip <?= $activeRoast === $roast ? 'is-active' : '' ?>" <?= $activeRoast === $roast ? 'aria-current="page"' : '' ?>>
+                    <?= esc(roastLabel($roast)) ?><span class="roast-chip-count"><?= (int) ($roastCounts[$roast] ?? 0) ?></span>
+                </a>
             <?php endforeach; ?>
         </div>
 
-        <p class="catalog-count" id="catalog_count" aria-live="polite" hidden></p>
+        <?php $isFiltered = $searchTerm !== '' || $activeRoast !== ''; ?>
+        <p class="catalog-count" id="catalog_count" aria-live="polite" <?= $isFiltered ? '' : 'hidden' ?>>
+            <?php if ($isFiltered): ?>Showing <?= count($products) ?> of <?= $totalProducts ?> products<?php endif; ?>
+        </p>
 
         <div class="product-grid product-grid--catalog" id="catalog_grid">
             <?php foreach ($products as $product): ?>
-                <?php
-                $haystack = strtolower(trim(
-                    $product['name'] . ' '
-                    . $product['description'] . ' '
-                    . ($product['origin'] ?? '') . ' '
-                    . ($product['brew'] ?? '') . ' '
-                    . roastLabel($product['roast'])
-                ));
-                ?>
-                <article class="product-card" data-roast="<?= esc($product['roast']) ?>" data-search="<?= esc($haystack) ?>">
+                <article class="product-card" data-roast="<?= esc($product['roast']) ?>">
                     <?php $pill = badgeClass($product['badge']); ?>
                     <?php if ($pill !== ''): ?>
                     <span class="best-seller-pill <?= esc($pill) ?>"><?= esc(strtoupper($product['badge'])) ?></span>
@@ -107,15 +123,16 @@
             <?php endforeach; ?>
         </div>
 
-        <div class="catalog-empty" id="catalog_empty" hidden>
+        <?php if ($products === []): ?>
+        <div class="catalog-empty" id="catalog_empty">
             <h2>No roasts match that.</h2>
             <p>Try another roast level, or reset to see the full range.</p>
-            <button type="button" class="catalog-reset" id="catalog_reset">Show all <?= count($products) ?> products</button>
+            <a href="<?= esc(base_url('products')) ?>" class="catalog-reset" id="catalog_reset">Show all <?= $totalProducts ?> products</a>
         </div>
+        <?php endif; ?>
     </main>
     <?= $this->include('partials/footer') ?>
     <script src="<?= base_url('js/nav.js') ?>" defer></script>
-    <script src="<?= base_url('js/products.js') ?>" defer></script>
 </body>
 
 </html>

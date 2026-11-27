@@ -658,6 +658,7 @@
   font-family: inherit;
   font-size: 0.85rem;
   cursor: pointer;
+  text-decoration: none;
   transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
 }
 
@@ -701,6 +702,7 @@
 }
 
 .catalog-reset {
+  display: inline-block;
   margin-top: 1.5rem;
   padding: 0.6rem 1.4rem;
   border: 1px solid var(--accent);
@@ -711,6 +713,7 @@
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
   transition: background-color 200ms ease, color 200ms ease;
 }
 

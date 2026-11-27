@@ -35,15 +35,69 @@ class Home extends BaseController
     {
         helper('catalog');
 
-        $products = \Config\Database::connect()
-            ->table('products')
-            ->select('id, name, slug, description, price, image, roast, badge, origin, brew')
+        $db = \Config\Database::connect();
+
+        // Search and roast filtering are server-side so the results are
+        // shareable/bookmarkable and the Search button has a real job.
+        $qParam = $this->request->getGet('q');
+        $searchTerm = is_string($qParam) ? trim($qParam) : '';
+        $searchTerm = mb_substr($searchTerm, 0, 100);
+
+        $roastParam = $this->request->getGet('roast');
+        $activeRoast = is_string($roastParam) ? $roastParam : '';
+        if (! in_array($activeRoast, roastOptions(), true)) {
+            $activeRoast = '';
+        }
+
+        // Chip counts describe the full active catalog, not the current
+        // result set, so they stay stable while a search is applied.
+        $roastRows = $db->table('products')
+            ->select('roast')
             ->where('is_active', 1)
-            ->orderBy('id', 'ASC')
             ->get()
             ->getResultArray();
 
-        return view('products', ['products' => $products]);
+        $roastCounts = roastCount($roastRows);
+        $totalProducts = count($roastRows);
+
+        $builder = $db->table('products')
+            ->select('id, name, slug, description, price, image, roast, badge, origin, brew')
+            ->where('is_active', 1)
+            ->orderBy('id', 'ASC');
+
+        if ($searchTerm !== '') {
+            $builder->groupStart()
+                ->like('name', $searchTerm)
+                ->orLike('description', $searchTerm)
+                ->orLike('origin', $searchTerm)
+                ->orLike('brew', $searchTerm);
+
+            // Let a search for "Medium Dark" match the stored roast slug.
+            $matchingRoasts = array_values(array_filter(
+                roastOptions(),
+                static fn (string $roast): bool => stripos(roastLabel($roast), $searchTerm) !== false
+            ));
+
+            if ($matchingRoasts !== []) {
+                $builder->orWhereIn('roast', $matchingRoasts);
+            }
+
+            $builder->groupEnd();
+        }
+
+        if ($activeRoast !== '') {
+            $builder->where('roast', $activeRoast);
+        }
+
+        $products = $builder->get()->getResultArray();
+
+        return view('products', [
+            'products'      => $products,
+            'searchTerm'    => $searchTerm,
+            'activeRoast'   => $activeRoast,
+            'roastCounts'   => $roastCounts,
+            'totalProducts' => $totalProducts,
+        ]);
     }
 
     public function profile()
