@@ -236,7 +236,7 @@ class Admin extends BaseController
         try {
             $db->transException(true)->transStart();
 
-            $db->table('orders')->where('id', $id)->update(['status' => $status]);
+            $db->table('orders')->where('id', $id)->update(['status' => $status, 'updated_at' => date('Y-m-d H:i:s')]);
 
             if ($restock) {
                 $items = $db->table('order_items')

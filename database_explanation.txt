@@ -1,0 +1,141 @@
+CoffeeIT Database Explanation
+============================
+
+Database: MySQL (coffeeit_db), charset utf8mb4, collation utf8mb4_general_ci
+Framework: CodeIgniter 4
+Tables: users, products, orders, order_items, migrations
+
+================================================================
+TABLE: users
+================================================================
+Stores customer/admin accounts and each user's default delivery profile.
+
+Columns:
+- id               INT unsigned, PRIMARY KEY, AUTO_INCREMENT
+- name             VARCHAR(100) NOT NULL
+- email            VARCHAR(255) NOT NULL, UNIQUE KEY (email)
+- password_hash    VARCHAR(255) NOT NULL
+- created_at       DATETIME NOT NULL
+- updated_at       DATETIME NULL
+- is_admin         TINYINT(1) NOT NULL DEFAULT 0
+- delivery_address VARCHAR(255) NULL          (flat, human-readable address)
+- contact_number   VARCHAR(30) NULL
+- delivery_house     VARCHAR(30) NULL        (structured address)
+- delivery_street    VARCHAR(150) NULL
+- delivery_barangay  VARCHAR(100) NULL
+- delivery_city      VARCHAR(100) NULL
+- delivery_landmark  VARCHAR(150) NULL
+
+================================================================
+TABLE: products
+================================================================
+Product catalog. Soft-deleted via is_active.
+
+Columns:
+- id           INT unsigned, PRIMARY KEY, AUTO_INCREMENT
+- name         VARCHAR(100) NOT NULL
+- slug         VARCHAR(100) NOT NULL, UNIQUE KEY (slug)
+- description  VARCHAR(255) NOT NULL
+- price        DECIMAL(10,2) NOT NULL
+- image        VARCHAR(255) NOT NULL
+- roast        VARCHAR(20) NOT NULL
+- badge        VARCHAR(50) NULL
+- origin       VARCHAR(100) NULL
+- brew         VARCHAR(50) NULL
+- stock        INT unsigned NOT NULL DEFAULT 0
+- created_at   DATETIME NOT NULL
+- updated_at   DATETIME NULL
+- is_active    TINYINT(1) NOT NULL DEFAULT 1   (0 = retired)
+
+================================================================
+TABLE: orders
+================================================================
+One row per checkout. Delivery details are snapshotted at order time.
+
+Columns:
+- id                INT unsigned, PRIMARY KEY, AUTO_INCREMENT
+- reference         VARCHAR(20) NOT NULL, UNIQUE KEY (reference)
+- user_id           INT unsigned NOT NULL
+                   FOREIGN KEY -> users.id ON DELETE CASCADE ON UPDATE CASCADE
+- subtotal          DECIMAL(10,2) NOT NULL
+- delivery_fee      DECIMAL(10,2) NOT NULL
+- total             DECIMAL(10,2) NOT NULL
+- payment_method    VARCHAR(30) NOT NULL DEFAULT 'cod'
+- status            VARCHAR(20) NOT NULL DEFAULT 'pending'
+- delivery_address  VARCHAR(255) NULL          (flat snapshot)
+- contact_number    VARCHAR(30) NOT NULL
+- delivery_notes    VARCHAR(255) NULL
+- created_at        DATETIME NOT NULL
+- updated_at        DATETIME NULL
+- delivery_house     VARCHAR(30) NULL          (structured snapshot)
+- delivery_street    VARCHAR(150) NULL
+- delivery_barangay  VARCHAR(100) NULL
+- delivery_city      VARCHAR(100) NULL
+- delivery_landmark  VARCHAR(150) NULL
+- KEY orders_delivery_barangay_index (delivery_barangay)
+
+================================================================
+TABLE: order_items
+================================================================
+Line items belonging to an order. Product details are snapshotted.
+
+Columns:
+- id         INT unsigned, PRIMARY KEY, AUTO_INCREMENT
+- order_id   INT unsigned NOT NULL
+             FOREIGN KEY -> orders.id ON DELETE CASCADE ON UPDATE CASCADE
+- product_id INT unsigned NULL (no foreign key)
+- name       VARCHAR(100) NOT NULL (snapshot)
+- price      DECIMAL(10,2) NOT NULL (snapshot)
+- qty        INT unsigned NOT NULL
+- created_at DATETIME NOT NULL
+- updated_at DATETIME NULL
+
+================================================================
+TABLE: migrations
+================================================================
+CodeIgniter's internal migration tracker (version, class, group, namespace, time, batch).
+Not business data.
+
+================================================================
+RELATIONSHIPS
+================================================================
+1) users 1 -> N orders
+   orders.user_id references users.id (CASCADE on delete/update).
+
+2) orders 1 -> N order_items
+   order_items.order_id references orders.id (CASCADE on delete/update).
+
+3) products 1 -> N order_items (optional / historical)
+   order_items.product_id is nullable and has NO foreign key, so a product can
+   be hard-deleted without breaking old order lines. Each line keeps name and
+   price snapshots so historical orders remain readable.
+
+4) users <-> products
+   No direct relationship. Products reach users only indirectly through orders.
+
+5) Delivery address (two places on purpose)
+   users holds the customer's default profile address.
+   orders stores a snapshot taken at checkout, so an order stays correct even
+   if the profile is later changed.
+
+================================================================
+KEY BUSINESS RULES (from application code)
+================================================================
+- The shopping cart lives in the SESSION, not in the database.
+- Checkout runs in a transaction: products are locked with SELECT ... FOR UPDATE,
+  stock and active state are validated, then the order + items are inserted and
+  stock is decremented.
+- Cancelling a pending/confirmed order restocks its items; delivered orders
+  cannot be cancelled.
+- Products use soft delete (is_active). Hard delete is only allowed for retired
+  products that are not referenced by any order_items row.
+- Admin overview joins orders to users to display customer names.
+- Orders can be filtered by delivery_barangay (indexed column).
+
+================================================================
+CURRENT DATA (snapshot)
+================================================================
+- users:        4 rows
+- products:    10 rows
+- orders:      5 rows
+- order_items: 5 rows
