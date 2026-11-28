@@ -1245,69 +1245,188 @@
 }
 
 /* Profile page */
+/* Profile page — premium utilitarian minimalism (minimalist-ui protocol).
+   Identity is an unboxed editorial band; only the forms and the order
+   ledger get card shells (1px hairline, 12px radius, no shadows). */
 .profile-page {
   max-width: 800px;
   padding-bottom: 4rem;
 }
 
 .profile-eyebrow {
-  margin: 2rem 0 0.75rem;
+  margin: 2rem 0 1.5rem;
   color: var(--text-muted);
   font-family: var(--font-mono);
   font-size: 0.7rem;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
-.profile-card {
+.profile-identity {
+  margin-bottom: 3rem;
+}
+
+.profile-identity-row {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 1.75rem 1.5rem;
-  margin-bottom: 1.5rem;
+  gap: 2rem;
+}
+
+/* Avatar widget: circle + quiet actions, stacked under the photo. */
+.profile-avatar-widget,
+.profile-avatar-form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.profile-avatar-widget {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.profile-avatar-wrap {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
 }
 
 .profile-avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  width: 56px;
-  height: 56px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
   background: rgba(200, 149, 106, 0.25);
   color: #6f4e37;
+  font-family: var(--font-serif);
   font-weight: 700;
-  font-size: 1.4rem;
+  font-size: 2.4rem;
 }
 
-.profile-info {
-  min-width: 0;
-  margin-right: auto;
+.profile-avatar--image {
+  display: block;
+  object-fit: cover;
+  background: var(--surface-muted);
 }
 
-.profile-info h1 {
-  font-size: 1.5rem;
-  margin: 0 0 0.25rem;
+/* Camera badge is the label for the picker: thin-line SVG, no icon font. */
+.profile-avatar-pick {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
 }
 
-.profile-info p {
+.profile-avatar-pick:hover {
+  background: #111111;
+  border-color: #111111;
+  color: #ffffff;
+}
+
+/* Hidden from view but reachable by keyboard; the ring lands on the badge. */
+.profile-avatar-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.profile-avatar-input:focus-visible {
+  outline: none;
+}
+
+.profile-avatar-input:focus-visible ~ .profile-avatar-pick {
+  outline: 2px solid #111111;
+  outline-offset: 3px;
+}
+
+.profile-avatar-btn {
+  display: inline-block;
+  min-height: 44px;
+  padding: 0.65rem 1.1rem;
+  border: none;
+  border-radius: 6px;
+  background: #111111;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 200ms ease, transform 200ms ease;
+}
+
+.profile-avatar-btn:hover {
+  background: #333333;
+}
+
+.profile-avatar-btn:active {
+  transform: scale(0.98);
+}
+
+.profile-avatar-remove {
+  margin: 0;
+}
+
+.profile-avatar-remove .profile-avatar-btn {
+  min-height: 44px;
+  padding: 0.65rem 0.5rem;
+  background: transparent;
   color: var(--text-muted);
-  font-size: 0.92rem;
-  margin: 0 0 0.15rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.profile-info .profile-meta {
-  font-size: 0.82rem;
+.profile-avatar-remove .profile-avatar-btn:hover {
+  background: transparent;
+  color: var(--text);
+}
+
+.profile-identity-info {
+  min-width: 0;
+}
+
+.profile-identity-info h1 {
+  font-family: var(--font-serif);
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  margin: 0 0 0.7rem;
+}
+
+.profile-identity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1.25rem;
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
 }
 
 .profile-logout {
-  flex-shrink: 0;
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.78rem;
   text-decoration: underline;
   text-underline-offset: 3px;
   transition: color 200ms ease;
@@ -1315,6 +1434,28 @@
 
 .profile-logout:hover {
   color: var(--text);
+}
+
+/* Scroll-entry reveals are armed only when the inline head script has run,
+   so a no-JS load never leaves content invisible. */
+.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 600ms cubic-bezier(0.16, 1, 0.3, 1), transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: calc(var(--index, 0) * 80ms);
+}
+
+.js [data-reveal].is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal] {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }
 
 .profile-section-intro {
@@ -1325,6 +1466,10 @@
 
 .profile-section-intro h2 {
   margin: 0 0 0.35rem;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 1.4rem;
+  letter-spacing: -0.02em;
 }
 
 .profile-section-intro p {
@@ -1364,11 +1509,6 @@
   font-size: 0.78rem;
 }
 
-.profile-orders h2 {
-  font-size: 1.15rem;
-  margin: 0;
-}
-
 .profile-orders p {
   color: var(--text-muted);
   font-size: 0.92rem;
@@ -1379,31 +1519,67 @@
   font-size: 0.88rem;
 }
 
+/* Order history ledger: hairline rows only — no boxed list chrome. */
 .profile-orders {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 1.5rem;
+  border-radius: 12px;
+  padding: 1.75rem 2rem;
 }
 
-.profile-orders .profile-order-list li {
+.profile-ledger {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-ledger-row {
   display: grid;
-  grid-template-columns: minmax(10rem, 1fr) auto auto auto;
+  grid-template-columns: minmax(0, 1.3fr) auto auto auto;
   align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 0.75rem;
+  margin: 0 -0.75rem;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.85rem;
+  transition: background-color 200ms ease;
 }
 
-.profile-orders .profile-order-list li:last-child {
+.profile-ledger > li {
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-ledger > li:last-child {
   border-bottom: 0;
 }
 
-.profile-orders .profile-order-list li > span:last-child {
-  color: var(--text-muted);
-  font-size: 0.8rem;
+.profile-ledger-row:hover {
+  background: var(--surface-muted);
 }
 
-.profile-orders .profile-order-list li > span:nth-child(3) {
+.ledger-ref {
   font-family: var(--font-mono);
+  font-weight: 600;
   font-size: 0.8rem;
+  letter-spacing: 0.02em;
+}
+
+.ledger-total {
+  font-weight: 600;
+}
+
+.ledger-date {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+.profile-ledger-empty {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  margin: 0.75rem 0;
 }
 
 @media (max-width: 640px) {
@@ -1421,31 +1597,55 @@
     gap: 0.65rem;
   }
 
-  .profile-orders .profile-order-list li {
-    grid-template-columns: 1fr auto;
+  /* Identity band stacks: avatar widget left-aligned, copy below. */
+  .profile-identity-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.25rem;
+  }
+
+  .profile-avatar-widget {
+    align-items: flex-start;
+  }
+
+  /* Ledger collapses to two rows per order: ref | status / total | date. */
+  .profile-ledger-row {
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0.45rem 0.75rem;
   }
 
-  .profile-orders .profile-order-list li > span:nth-child(2) {
+  .ledger-status {
     justify-self: end;
   }
 
-  .profile-orders .profile-order-list li > span:nth-child(3),
-  .profile-orders .profile-order-list li > span:last-child {
+  .ledger-total {
     grid-row: 2;
+  }
+
+  .ledger-date {
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  .profile-orders {
+    padding: 1.5rem 1.25rem;
   }
 }
 
+/* Account + delivery form card: 1px hairline, 12px radius, flat. */
 .profile-edit {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 1.5rem;
+  border-radius: 12px;
+  padding: 1.75rem 2rem;
   margin-bottom: 1.5rem;
 }
 
 .profile-edit h2 {
-  font-size: 1.15rem;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 1.4rem;
+  letter-spacing: -0.02em;
   margin: 0 0 1rem;
 }
 
@@ -1460,9 +1660,9 @@
   width: 100%;
   padding: 0.7rem 1rem;
   margin-bottom: 1rem;
-  background: var(--surface-muted);
+  background: #ffffff;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 8px;
   color: var(--text);
   font-size: 0.95rem;
   font-family: inherit;
@@ -1472,7 +1672,10 @@
 }
 
 .profile-edit h3 {
-  font-size: 0.95rem;
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
   margin: 1.75rem 0 0.5rem;
   padding-top: 1.25rem;
   border-top: 1px solid var(--border);
@@ -1942,11 +2145,6 @@ input.field-invalid {
 .order-address .order-landmark { display: block; margin-top: 0.2rem; font-weight: 400; color: var(--text-muted); }
 .order-cod { color: var(--text-muted); font-size: 0.85rem; margin: 0 0 1rem; }
 
-/* Profile order history */
-.profile-order-list { list-style: none; margin: 0; padding: 0; }
-.profile-order-list li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; flex-wrap: wrap; }
-.profile-order-list a { font-family: var(--font-mono); font-weight: 600; }
-
 .cart-empty h1 {
   font-size: clamp(1.6rem, 3vw, 2.2rem);
   margin: 0 0 0.5rem;
@@ -2227,22 +2425,27 @@ input.field-invalid {
 }
 
 .profile-edit input:focus {
-  border-color: var(--accent);
+  border-color: #111111;
 }
 
-.profile-edit .btn-view-all {
+/* Page-scoped CTA: the protocol forbids pill buttons. The global
+   .btn-view-all keeps its accent pill on products/homepage. */
+.profile-page .btn-view-all {
   margin-top: 0;
+  background: #111111;
+  color: #ffffff;
+  border-radius: 6px;
+  transition: background-color 200ms ease, transform 200ms ease;
 }
 
-@media (max-width: 640px) {
-  .profile-card {
-    flex-direction: column;
-    text-align: center;
-  }
+.profile-page .btn-view-all:hover {
+  background: #333333;
+  color: #ffffff;
+  transform: none;
+}
 
-  .profile-info {
-    margin-right: 0;
-  }
+.profile-page .btn-view-all:active {
+  transform: scale(0.98);
 }
 
 /* Footer: full-width bar */

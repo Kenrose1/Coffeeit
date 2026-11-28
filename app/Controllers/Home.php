@@ -2,11 +2,18 @@
 
 namespace App\Controllers;
 
+use CodeIgniter\HTTP\Files\UploadedFileInterface;
+
 class Home extends BaseController
 {
     /** Columns needed to render the profile form and prefill checkout. */
-    private const DELIVERY_FIELDS = 'name, email, delivery_address, contact_number, '
+    private const DELIVERY_FIELDS = 'name, email, avatar, delivery_address, contact_number, '
         . 'delivery_house, delivery_street, delivery_barangay, delivery_city, delivery_landmark, created_at';
+
+    /** Profile photo upload guardrails. */
+    private const AVATAR_MAX_BYTES = 2097152; // 2 MB
+    private const AVATAR_EXT       = ['jpg', 'jpeg', 'png', 'webp'];
+    private const AVATAR_MIME      = ['image/jpeg', 'image/png', 'image/webp'];
 
     public function index(): string
     {
@@ -253,6 +260,199 @@ class Home extends BaseController
             'success',
             $identityChanged ? 'Profile updated.' : 'Delivery details saved.'
         );
+    }
+
+    /**
+     * Accept a new profile photo: validate, store outside the web root,
+     * then point users.avatar at the server-generated filename.
+     */
+    public function avatarUpload()
+    {
+        if ($response = $this->requireLogin()) {
+            return $response;
+        }
+
+        $userId = (int) session()->get('user_id');
+        $file   = $this->request->getFile('avatar');
+
+        if ($file === null || ! $file->isValid()) {
+            return redirect()->to('/profile')->with('error', 'Choose a photo to upload.');
+        }
+
+        $errors = [];
+        $stored = $this->storeAvatar($file, $userId, $errors);
+
+        if ($stored === false) {
+            return redirect()->to('/profile')->with('error', implode(' ', $errors));
+        }
+
+        $db  = \Config\Database::connect();
+        $row = $db->table('users')->select('avatar')->where('id', $userId)->get()->getRow();
+
+        $db->table('users')->where('id', $userId)->update([
+            'avatar'     => $stored,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        // The old file is removed only after the row no longer references
+        // it, so a failed write can never leave the profile pointing at a
+        // file that is already gone.
+        $this->deleteAvatarFile((string) ($row->avatar ?? ''));
+
+        return redirect()->to('/profile')->with('success', 'Profile photo updated.');
+    }
+
+    /**
+     * Clear the stored photo. The file itself is deleted only when the
+     * pattern check accepts it as one of our generated filenames.
+     */
+    public function avatarRemove()
+    {
+        if ($response = $this->requireLogin()) {
+            return $response;
+        }
+
+        $userId = (int) session()->get('user_id');
+        $db     = \Config\Database::connect();
+        $row    = $db->table('users')->select('avatar')->where('id', $userId)->get()->getRow();
+
+        $db->table('users')->where('id', $userId)->update([
+            'avatar'     => null,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->deleteAvatarFile((string) ($row->avatar ?? ''));
+
+        return redirect()->to('/profile')->with('success', 'Profile photo removed.');
+    }
+
+    /**
+     * Stream a stored avatar from writable/uploads/avatars.
+     *
+     * The directory sits outside the web root, so bytes are only ever handed
+     * out here: basename() plus the filename pattern reject traversal before
+     * any path is built, and the Content-Type comes from the verified
+     * extension map so the browser never sniffs the body as anything else.
+     */
+    public function avatarFile(string $filename)
+    {
+        if ($response = $this->requireLogin()) {
+            return $response;
+        }
+
+        $filename = basename($filename);
+        if (preg_match('/^avatar_[0-9]+_[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $filename) !== 1) {
+            return $this->response->setStatusCode(404)->setBody('Not found.');
+        }
+
+        $path = self::avatarDir() . DIRECTORY_SEPARATOR . $filename;
+        if (! is_file($path)) {
+            return $this->response->setStatusCode(404)->setBody('Not found.');
+        }
+
+        $mime = [
+            'jpg'  => 'image/jpeg',
+            'jpeg' => 'image/jpeg',
+            'png'  => 'image/png',
+            'webp' => 'image/webp',
+        ][pathinfo($path, PATHINFO_EXTENSION)];
+
+        $body = (string) file_get_contents($path);
+
+        return $this->response
+            ->setHeader('Content-Type', $mime)
+            ->setHeader('Content-Length', (string) strlen($body))
+            ->setHeader('Cache-Control', 'private, max-age=86400')
+            ->setBody($body);
+    }
+
+    /**
+     * Validate an uploaded photo and store it under a server-generated name.
+     *
+     * The client never picks the filename or the directory, the extension is
+     * derived from the verified image mime (not from what the browser claims),
+     * and the size is measured from the bytes on disk rather than the
+     * spoofable $_FILES value. The file lands in writable/, outside the web
+     * root, so no upload can ever be executed by the web server.
+     *
+     * @param array<string, string> $errors Populated with a user-facing message on failure.
+     *
+     * @return string|false Stored filename on success, false on failure.
+     */
+    private function storeAvatar(UploadedFileInterface $file, int $userId, array &$errors)
+    {
+        $extension = strtolower((string) $file->getClientExtension());
+        if (! in_array($extension, self::AVATAR_EXT, true)) {
+            $errors['avatar'] = 'Photo must be a JPG, PNG or WebP file';
+
+            return false;
+        }
+
+        $size = filesize($file->getTempName());
+        if ($size === false || $size > self::AVATAR_MAX_BYTES) {
+            $errors['avatar'] = 'Photo must be 2 MB or smaller';
+
+            return false;
+        }
+
+        $info = @getimagesize($file->getTempName());
+        if ($info === false || ! in_array($info['mime'], self::AVATAR_MIME, true)) {
+            $errors['avatar'] = 'That file is not a readable image';
+
+            return false;
+        }
+
+        // The stored extension follows the verified mime, so a PNG renamed
+        // to .jpg is saved as .png and the serve route always sends the
+        // content-type that matches the actual bytes.
+        $extension = match ($info['mime']) {
+            'image/jpeg' => 'jpg',
+            'image/png'  => 'png',
+            default      => 'webp',
+        };
+
+        $directory = self::avatarDir();
+        if (! is_dir($directory) && ! @mkdir($directory, 0755, true)) {
+            $errors['avatar'] = 'The uploads directory is missing';
+
+            return false;
+        }
+
+        $filename = 'avatar_' . $userId . '_' . bin2hex(random_bytes(16)) . '.' . $extension;
+
+        try {
+            $file->move($directory, $filename);
+        } catch (\Throwable $e) {
+            $errors['avatar'] = 'The photo could not be saved';
+
+            return false;
+        }
+
+        return $filename;
+    }
+
+    /**
+     * Delete a stored avatar, refusing anything that is not one of our
+     * generated filenames so the unlink can never leave avatarDir().
+     */
+    private function deleteAvatarFile(string $filename): void
+    {
+        if ($filename === ''
+            || preg_match('/^avatar_[0-9]+_[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $filename) !== 1
+        ) {
+            return;
+        }
+
+        $path = self::avatarDir() . DIRECTORY_SEPARATOR . $filename;
+        if (is_file($path)) {
+            @unlink($path);
+        }
+    }
+
+    /** Private upload root for profile photos, outside the web root. */
+    private static function avatarDir(): string
+    {
+        return WRITEPATH . 'uploads' . DIRECTORY_SEPARATOR . 'avatars';
     }
 
     public function cart(): string

@@ -20,6 +20,7 @@ Columns:
 - is_admin         TINYINT(1) NOT NULL DEFAULT 0
 - delivery_address VARCHAR(255) NULL          (flat, human-readable address)
 - contact_number   VARCHAR(30) NULL
+- avatar            VARCHAR(255) NULL   (stored filename in writable/uploads/avatars, never web-exposed)
 - delivery_house     VARCHAR(30) NULL        (structured address)
 - delivery_street    VARCHAR(150) NULL
 - delivery_barangay  VARCHAR(100) NULL

@@ -14,6 +14,9 @@
   --max-width: 1400px;
   --font-sans: "Geist Sans", "SF Pro Display", "Helvetica Neue", system-ui, -apple-system, sans-serif;
   --font-mono: "Geist Mono", "SF Mono", "JetBrains Mono", ui-monospace, monospace;
+  /* Editorial serif for display headings (minimalist-ui typographic
+     hierarchy). System-only stack: zero network dependency. */
+  --font-serif: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, "Times New Roman", serif;
 }
 
 * { box-sizing: border-box; }
