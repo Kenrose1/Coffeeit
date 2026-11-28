@@ -18,16 +18,23 @@
     <div class="actions">
         <!-- Account button still uses a raster icon; see assets-src for the original art. -->
         <div class="user-dropdown" data-dropdown>
-            <button type="button" class="icon-btn" aria-label="Account" aria-expanded="false">
+            <?php $navUser = (bool) session()->get('logged_in'); ?>
+            <button type="button" class="icon-btn<?= $navUser ? ' icon-btn--account' : '' ?>" aria-label="Account" aria-expanded="false">
                 <?php $navAvatar = session()->get('user_avatar'); ?>
                 <?php if ($navAvatar): ?>
                     <!-- Decorative: the button already carries aria-label="Account". -->
                     <img class="nav-avatar" src="<?= esc(base_url('avatar/' . $navAvatar), 'attr') ?>"
                          alt="" width="28" height="28">
-                <?php elseif (session()->get('logged_in')): ?>
+                <?php elseif ($navUser): ?>
                     <span class="nav-avatar nav-avatar--letter" aria-hidden="true"><?= esc(strtoupper(substr(trim((string) session()->get('user_name')), 0, 1))) ?></span>
                 <?php else: ?>
                     <img src="<?= base_url('images/user1.png') ?>" alt="" width="28" height="28">
+                <?php endif; ?>
+                <?php if ($navUser): ?>
+                    <span class="nav-user-name"><?= esc(session()->get('user_name')) ?></span>
+                    <svg class="nav-user-caret" width="12" height="12" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                         aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                 <?php endif; ?>
             </button>
             <ul class="dropdown-menu">

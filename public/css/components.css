@@ -209,6 +209,56 @@
   line-height: 1;
 }
 
+/* Logged-in account chip: avatar + name + caret, pill to match the nav's
+   own language. Guests keep the plain icon button (no modifier class). */
+.site-nav .icon-btn--account {
+  gap: 0.5rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+}
+
+.site-nav .icon-btn--account:hover .nav-user-name {
+  color: var(--accent);
+}
+
+.nav-user-name {
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+  font-size: 0.85rem;
+  transition: color 200ms ease;
+}
+
+.nav-user-caret {
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.6);
+  transition: transform 250ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Flip the caret with the dropdown nav.js toggles via .open on the wrapper. */
+.user-dropdown.open .nav-user-caret {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-user-caret {
+    transition: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .site-nav .icon-btn--account {
+    padding: 0 0.6rem;
+  }
+
+  .nav-user-name,
+  .nav-user-caret {
+    display: none;
+  }
+}
+
 .site-nav .cart-link {
   position: relative;
   display: inline-flex;
