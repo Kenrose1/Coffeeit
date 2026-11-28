@@ -66,6 +66,8 @@ Columns:
 - delivery_address  VARCHAR(255) NULL          (flat snapshot)
 - contact_number    VARCHAR(30) NOT NULL
 - delivery_notes    VARCHAR(255) NULL
+- estimated_arrival_from DATE NULL   (arrival promise snapshot, set at checkout)
+- estimated_arrival_to   DATE NULL   (flat rule: +2/+4 delivery days, Sundays skipped)
 - created_at        DATETIME NOT NULL
 - updated_at        DATETIME NULL
 - delivery_house     VARCHAR(30) NULL          (structured snapshot)

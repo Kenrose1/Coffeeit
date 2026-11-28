@@ -132,7 +132,7 @@ class Home extends BaseController
     private function ordersFor(int $userId): array
     {
         return \Config\Database::connect()->table('orders')
-            ->select('reference, status, total, created_at')
+            ->select('reference, status, total, created_at, estimated_arrival_from, estimated_arrival_to')
             ->where('user_id', $userId)
             ->orderBy('id', 'DESC')
             ->get()
@@ -717,6 +717,10 @@ class Home extends BaseController
             $deliveryFee = $free ? 0.0 : round(deliveryFeePerBag() * $bagCount, 2);
             $total = round($subtotal + $deliveryFee, 2);
 
+            // Snapshot the promise now: what the customer is told today must
+            // not drift if the roastery rule ever changes later.
+            $arrival = estimatedArrivalRange();
+
             // Generate a short, URL-safe reference, retrying on any collision.
             $reference = '';
             for ($attempt = 0; $attempt < 5; $attempt++) {
@@ -738,6 +742,8 @@ class Home extends BaseController
                         'delivery_landmark' => $address['delivery_landmark'] ?: null,
                         'contact_number' => $contactStored,
                         'delivery_notes' => $notes === '' ? null : $notes,
+                        'estimated_arrival_from' => $arrival[0]->format('Y-m-d'),
+                        'estimated_arrival_to'   => $arrival[1]->format('Y-m-d'),
                         'created_at' => date('Y-m-d H:i:s'),
                     ]);
                     $reference = $candidate;

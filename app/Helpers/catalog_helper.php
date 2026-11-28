@@ -338,3 +338,93 @@ if (! function_exists('hasStructuredAddress')) {
         return false;
     }
 }
+
+if (! function_exists('estimatedArrivalRange')) {
+    /**
+     * Flat, Cebu-wide arrival promise for an order placed at $from.
+     *
+     * The roastery roasts to order and hands batches to a courier, so the
+     * window counts delivery days forward from the order and skips Sundays —
+     * the one day nothing moves. Earliest is two delivery days out,
+     * latest four.
+     *
+     * Dates resolve in Asia/Manila regardless of the server timezone,
+     * because that is the calendar the customer and the courier live in.
+     *
+     * @return array{0: DateTimeImmutable, 1: DateTimeImmutable} [earliest, latest]
+     */
+    function estimatedArrivalRange(?DateTimeImmutable $from = null): array
+    {
+        $tz = new DateTimeZone('Asia/Manila');
+
+        $start = $from !== null
+            ? $from->setTimezone($tz)
+            : new DateTimeImmutable('now', $tz);
+
+        $addDeliveryDays = static function (DateTimeImmutable $base, int $days): DateTimeImmutable {
+            $date  = $base;
+            $added = 0;
+            while ($added < $days) {
+                $date = $date->modify('+1 day');
+                // format('N') === 7 is Sunday.
+                if ((int) $date->format('N') !== 7) {
+                    $added++;
+                }
+            }
+
+            return $date;
+        };
+
+        return [$addDeliveryDays($start, 2), $addDeliveryDays($start, 4)];
+    }
+}
+
+if (! function_exists('estimatedArrivalLabel')) {
+    /**
+     * Short customer-facing range: "Nov 27–30", "Nov 30 – Dec 1",
+     * "Dec 30 – Jan 2". Handles the same-month, cross-month and
+     * cross-year cases without repeating the year unless needed.
+     */
+    function estimatedArrivalLabel(DateTimeImmutable $earliest, DateTimeImmutable $latest): string
+    {
+        if ($earliest->format('Y-m-d') === $latest->format('Y-m-d')) {
+            return $earliest->format('M j');
+        }
+
+        if ($earliest->format('Y-m') === $latest->format('Y-m')) {
+            return $earliest->format('M j') . '–' . $latest->format('j');
+        }
+
+        // Cross-year spans get the years spelled out so the promise cannot
+        // be read as last year's window.
+        if ($earliest->format('Y') !== $latest->format('Y')) {
+            return $earliest->format('M j, Y') . ' – ' . $latest->format('M j, Y');
+        }
+
+        return $earliest->format('M j') . ' – ' . $latest->format('M j');
+    }
+}
+
+if (! function_exists('arrivalRangeFromRow')) {
+    /**
+     * Label for the range snapshotted onto an order row, or '' when absent —
+     * orders placed before the promise columns existed render nothing
+     * rather than a guess.
+     *
+     * @param array<string, mixed> $row
+     */
+    function arrivalRangeFromRow(array $row): string
+    {
+        $from = (string) ($row['estimated_arrival_from'] ?? '');
+        $to   = (string) ($row['estimated_arrival_to'] ?? '');
+
+        if ($from === '' || $to === '') {
+            return '';
+        }
+
+        return estimatedArrivalLabel(
+            new DateTimeImmutable($from),
+            new DateTimeImmutable($to),
+        );
+    }
+}

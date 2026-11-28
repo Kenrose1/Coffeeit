@@ -2,6 +2,9 @@
 /**
  * @var list<array<string, mixed>> $products
  */
+// One promise for the whole catalog, shared with the products page.
+[$arrivalEarliest, $arrivalLatest] = estimatedArrivalRange();
+$arrivalLabel = estimatedArrivalLabel($arrivalEarliest, $arrivalLatest);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -53,6 +56,7 @@
                     <h3><?= esc($product['name']) ?></h3>
                     <p class="product-price"><?= esc(formatPrice($product['price'])) ?></p>
                     <p class="product-desc"><?= esc($product['description']) ?></p>
+                    <p class="card-arrival">Roasted to order · arrives <?= esc($arrivalLabel) ?></p>
                 </div>
                 <?php endforeach; ?>
             </div>

@@ -1674,6 +1674,30 @@
   margin: 0.75rem 0;
 }
 
+/* Arrival promise: shown where the bag is bought, snapshotted onto the
+   order, and echoed under each ledger row. */
+.card-arrival {
+  margin: 0.65rem 0 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+}
+
+.ledger-arrival {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: 0.72rem;
+}
+
+.order-arrival {
+  color: var(--text);
+  font-size: 0.95rem;
+  margin: 0 0 1rem;
+}
+
 @media (max-width: 640px) {
   .profile-form-grid {
     grid-template-columns: 1fr;

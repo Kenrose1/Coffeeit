@@ -196,10 +196,22 @@ $orderCount = count($orders);
             <?php else: ?>
                 <ul class="profile-ledger">
                     <?php foreach ($orders as $index => $order): ?>
+                        <?php
+                        // A cancelled order is not arriving, and orders that
+                        // predate the promise columns simply show nothing.
+                        $arrival = $order['status'] === 'cancelled'
+                            ? ''
+                            : arrivalRangeFromRow($order);
+                        ?>
                         <li>
                             <a class="profile-ledger-row" data-reveal style="--index: <?= (int) $index ?>"
                                href="<?= esc(base_url('order/' . $order['reference']), 'attr') ?>">
-                                <span class="ledger-ref"><?= esc($order['reference']) ?></span>
+                                <span class="ledger-ref">
+                                    <?= esc($order['reference']) ?>
+                                    <?php if ($arrival !== ''): ?>
+                                        <span class="ledger-arrival">arrives <?= esc($arrival) ?></span>
+                                    <?php endif; ?>
+                                </span>
                                 <span class="ledger-status"><span class="<?= esc(statusPillClass((string) $order['status'])) ?>"><?= esc(orderStatusLabel((string) $order['status'])) ?></span></span>
                                 <span class="ledger-total"><?= esc(formatPrice($order['total'])) ?></span>
                                 <span class="ledger-date"><?= esc(date('M j, Y', strtotime($order['created_at']))) ?></span>

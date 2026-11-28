@@ -43,6 +43,10 @@
 
     // Cash on delivery is meaningless once the order is done either way.
     $showCod = in_array($status, ['pending', 'confirmed'], true);
+
+    // The window snapshotted at checkout; '' for orders that predate the
+    // promise columns or for a cancelled order that will never arrive.
+    $arrival = $status === 'cancelled' ? '' : arrivalRangeFromRow($order);
     ?>
     <?= $this->include('partials/nav') ?>
     <main id="main-content" class="container order-page">
@@ -79,6 +83,10 @@
             <?php endif; ?>
 
             <p class="order-address"><span>Delivery to</span> <?= esc(formatDeliveryAddress($order)) ?><?php if (! empty($order['delivery_landmark'])): ?><span class="order-landmark">Near <?= esc($order['delivery_landmark']) ?></span><?php endif; ?></p>
+
+            <?php if ($arrival !== ''): ?>
+                <p class="order-arrival">Estimated arrival <strong><?= esc($arrival) ?></strong></p>
+            <?php endif; ?>
 
             <a href="<?= base_url('products') ?>" class="btn-view-all order-back">
                 <span>Continue shopping</span>
