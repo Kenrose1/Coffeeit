@@ -299,6 +299,10 @@ class Home extends BaseController
         // file that is already gone.
         $this->deleteAvatarFile((string) ($row->avatar ?? ''));
 
+        // Mirror into the session so the nav partial can render it without
+        // a per-page query — same pattern as user_name/user_email.
+        session()->set('user_avatar', $stored);
+
         return redirect()->to('/profile')->with('success', 'Profile photo updated.');
     }
 
@@ -322,6 +326,8 @@ class Home extends BaseController
         ]);
 
         $this->deleteAvatarFile((string) ($row->avatar ?? ''));
+
+        session()->remove('user_avatar');
 
         return redirect()->to('/profile')->with('success', 'Profile photo removed.');
     }
@@ -949,11 +955,12 @@ class Home extends BaseController
         // Set session
         $session = session();
         $session->set([
-            'user_id' => $user->id,
-            'user_name' => $user->name,
-            'user_email' => $user->email,
-            'is_admin' => (int) ($user->is_admin ?? 0),
-            'logged_in' => true,
+            'user_id'     => $user->id,
+            'user_name'   => $user->name,
+            'user_email'  => $user->email,
+            'user_avatar' => $user->avatar ?? null,
+            'is_admin'    => (int) ($user->is_admin ?? 0),
+            'logged_in'   => true,
         ]);
 
         // Resume an interrupted add-to-cart before the usual landing page,

@@ -187,6 +187,28 @@
   height: 30px;
 }
 
+/* Logged-in account glyph: the user's avatar photo (or a first-letter circle
+   when they have none) instead of the generic account icon. */
+.nav-avatar {
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.nav-avatar--letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(200, 149, 106, 0.25);
+  color: #6f4e37;
+  font-weight: 700;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
 .site-nav .cart-link {
   position: relative;
   display: inline-flex;

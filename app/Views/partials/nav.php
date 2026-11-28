@@ -19,7 +19,16 @@
         <!-- Account button still uses a raster icon; see assets-src for the original art. -->
         <div class="user-dropdown" data-dropdown>
             <button type="button" class="icon-btn" aria-label="Account" aria-expanded="false">
-                <img src="<?= base_url('images/user1.png') ?>" alt="" width="28" height="28">
+                <?php $navAvatar = session()->get('user_avatar'); ?>
+                <?php if ($navAvatar): ?>
+                    <!-- Decorative: the button already carries aria-label="Account". -->
+                    <img class="nav-avatar" src="<?= esc(base_url('avatar/' . $navAvatar), 'attr') ?>"
+                         alt="" width="28" height="28">
+                <?php elseif (session()->get('logged_in')): ?>
+                    <span class="nav-avatar nav-avatar--letter" aria-hidden="true"><?= esc(strtoupper(substr(trim((string) session()->get('user_name')), 0, 1))) ?></span>
+                <?php else: ?>
+                    <img src="<?= base_url('images/user1.png') ?>" alt="" width="28" height="28">
+                <?php endif; ?>
             </button>
             <ul class="dropdown-menu">
                 <?php if (session()->get('logged_in')): ?>
