@@ -37,10 +37,12 @@ $orderCount = count($orders);
             <div class="flash-success"><?= session()->getFlashdata('success') ?></div>
         <?php endif; ?>
 
-        <p class="profile-eyebrow">Your account</p>
-
         <!-- Editorial identity band: unboxed, serif display, inline photo upload. -->
         <section class="profile-identity" data-reveal>
+            <div class="profile-identity-head">
+                <p class="profile-eyebrow">Your account</p>
+                <a href="/logout" class="profile-logout">Log out</a>
+            </div>
             <div class="profile-identity-row">
                 <div class="profile-avatar-widget">
                     <form class="profile-avatar-form" method="post" action="/profile/avatar" enctype="multipart/form-data">
@@ -65,14 +67,17 @@ $orderCount = count($orders);
                                 </svg>
                             </label>
                         </div>
-                        <button type="submit" class="profile-avatar-btn">Upload photo</button>
+                        <div class="profile-avatar-actions">
+                            <button type="submit" class="profile-avatar-btn">Upload photo</button>
+                            <?php if (!empty($user->avatar)): ?>
+                                <!-- Same form, different endpoint: formaction
+                                     avoids nesting forms while keeping one CSRF
+                                     token for both actions. -->
+                                <button type="submit" formaction="/profile/avatar/remove" formmethod="post"
+                                        class="profile-avatar-btn profile-avatar-btn--quiet">Remove photo</button>
+                            <?php endif; ?>
+                        </div>
                     </form>
-                    <?php if (!empty($user->avatar)): ?>
-                        <form class="profile-avatar-remove" method="post" action="/profile/avatar/remove">
-                            <?= csrf_field() ?>
-                            <button type="submit" class="profile-avatar-btn">Remove photo</button>
-                        </form>
-                    <?php endif; ?>
                 </div>
 
                 <div class="profile-identity-info">
@@ -83,7 +88,6 @@ $orderCount = count($orders);
                             <span>Member since <?= esc(date('F Y', strtotime($user->created_at))) ?></span>
                         <?php endif; ?>
                         <span><?= $orderCount ?> <?= $orderCount === 1 ? 'order' : 'orders' ?></span>
-                        <a href="/logout" class="profile-logout">Log out</a>
                     </p>
                 </div>
             </div>
