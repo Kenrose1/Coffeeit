@@ -42,51 +42,63 @@ if ($from !== null && $to !== null) {
 </div>
 
 <div class="order-detail-grid">
-    <section class="panel" aria-labelledby="detail-items-title">
-        <div class="panel-head">
-            <div>
-                <p class="panel-kicker">Receipt</p>
-                <h2 id="detail-items-title">Items</h2>
-            </div>
-            <p class="panel-sub"><?= count($items) ?> line<?= count($items) === 1 ? '' : 's' ?></p>
-        </div>
+    <article class="receipt" aria-labelledby="receipt-ref">
+        <header class="receipt-head">
+            <p class="receipt-brand">CoffeeIT Roastery</p>
+            <h2 id="receipt-ref" class="receipt-ref"><?= esc($order['reference']) ?></h2>
+            <p class="receipt-meta">
+                <?= esc(date('M j, Y H:i', strtotime($order['created_at']))) ?>
+                &middot; <?= count($items) ?> line<?= count($items) === 1 ? '' : 's' ?>
+            </p>
+        </header>
+
+        <hr class="receipt-rule">
 
         <?php if ($items === []): ?>
-            <p class="detail-empty">No items were recorded for this order.</p>
+            <p class="receipt-empty">No items were recorded for this order.</p>
         <?php else: ?>
-            <ul class="detail-lines">
+            <ul class="receipt-lines">
                 <?php foreach ($items as $item): ?>
-                    <li class="detail-line">
-                        <span class="detail-line-name">
-                            <strong><?= esc((string) $item['name']) ?></strong>
-                            <span class="detail-line-qty"><?= (int) $item['qty'] ?> × <?= esc(formatPrice($item['price'])) ?></span>
+                    <li class="receipt-line">
+                        <span class="receipt-line-info">
+                            <span class="receipt-line-name"><?= esc((string) $item['name']) ?></span>
+                            <span class="receipt-line-qty"><?= (int) $item['qty'] ?> &times; <?= esc(formatPrice($item['price'])) ?></span>
                         </span>
-                        <span class="detail-line-total"><?= esc(formatPrice((float) $item['price'] * (int) $item['qty'])) ?></span>
+                        <span class="receipt-line-total"><?= esc(formatPrice((float) $item['price'] * (int) $item['qty'])) ?></span>
                     </li>
                 <?php endforeach; ?>
             </ul>
         <?php endif; ?>
 
-        <dl class="detail-money">
-            <div class="detail-money-row">
+        <hr class="receipt-rule">
+
+        <dl class="receipt-money">
+            <div class="receipt-money-row">
                 <dt>Subtotal</dt>
                 <dd><?= esc(formatPrice($order['subtotal'])) ?></dd>
             </div>
-            <div class="detail-money-row">
+            <div class="receipt-money-row">
                 <dt>Delivery</dt>
                 <dd><?= $fee === 0.0 ? 'Free' : esc(formatPrice($fee)) ?></dd>
             </div>
-            <div class="detail-money-row detail-money-row--total">
+            <div class="receipt-money-row receipt-money-row--total">
                 <dt>Total</dt>
                 <dd><?= esc(formatPrice($order['total'])) ?></dd>
             </div>
         </dl>
 
-        <p class="detail-note">
-            <span class="admin-tag"><?= esc((string) $order['payment_method']) ?></span>
-            Cash on delivery, collected on handoff.
-        </p>
-    </section>
+        <hr class="receipt-rule">
+
+        <footer class="receipt-foot">
+            <p class="receipt-cod">
+                Cash on delivery
+                <span>Collected on handoff</span>
+            </p>
+            <p class="receipt-stamp receipt-stamp--<?= esc($status) ?>"><?= esc(orderStatusLabel($status)) ?></p>
+        </footer>
+
+        <hr class="receipt-rule receipt-rule--cut">
+    </article>
 
     <div class="order-detail-side">
         <section class="panel" aria-labelledby="detail-delivery-title">
@@ -149,8 +161,9 @@ if ($from !== null && $to !== null) {
                     <h2 id="detail-status-title">Order status</h2>
                 </div>
             </div>
-            <?php if ($next !== null): ?>
-                <div class="detail-actions">
+            <div class="detail-actions">
+                <button type="button" class="admin-btn admin-btn--ghost" onclick="window.print()">Print receipt</button>
+                <?php if ($next !== null): ?>
                     <form method="post" action="<?= base_url('admin/orders/' . (int) $order['id'] . '/status') ?>">
                         <?= csrf_field() ?>
                         <input type="hidden" name="status" value="<?= esc($next[0]) ?>">
@@ -164,8 +177,9 @@ if ($from !== null && $to !== null) {
                         <button type="submit" class="admin-btn admin-btn--danger"
                                 data-confirm="Cancel <?= esc($order['reference']) ?>? Stock will be returned to the catalog.">Cancel</button>
                     </form>
-                </div>
-            <?php else: ?>
+                <?php endif; ?>
+            </div>
+            <?php if ($next === null): ?>
                 <p class="admin-meta">This order is <?= esc(orderStatusLabel($status)) ?>. No further actions.</p>
             <?php endif; ?>
         </section>
