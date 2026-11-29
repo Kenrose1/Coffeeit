@@ -489,6 +489,82 @@
    confirmation page needs them too and only design-system.css is loaded by
    both layouts. */
 
+/* Orders table: quiet operations list. The status pill is meant to be the
+   loudest thing on the row; everything else recedes. */
+.table-wrap {
+  overflow-x: auto;
+}
+
+.admin-table--orders td {
+  padding: 0.95rem 0.75rem;
+}
+
+.admin-table--orders tbody tr {
+  transition: background-color 160ms ease;
+}
+
+.admin-table--orders tbody tr:hover {
+  background: #faf8f5;
+}
+
+.admin-table--orders th {
+  font-weight: 600;
+}
+
+.admin-table--orders td code {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.admin-table--orders .admin-customer {
+  font-weight: 600;
+}
+
+.admin-address {
+  display: block;
+  max-width: 36ch;
+}
+
+.admin-table--orders .col-num,
+.admin-table--orders .admin-num,
+.admin-table--orders .admin-date {
+  text-align: right;
+}
+
+.admin-table--orders .col-actions {
+  text-align: right;
+}
+
+.admin-table--orders .admin-num {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.admin-table--orders .admin-date {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+/* Row buttons: compact and never wrapping; Cancel is a quiet off-ramp. */
+.admin-table--orders .admin-btn {
+  padding: 0.5rem 1.05rem;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+
+.admin-table--orders .admin-btn--danger {
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
+  .admin-table--orders {
+    min-width: 680px;
+  }
+}
+
 /* Activity list */
 .activity-list {
   list-style: none;

@@ -28,7 +28,6 @@ $countLabel = $activeBarangay === ''
 <div class="table-wrap">
     <?php if (empty($orders)): ?>
         <div class="panel empty-state">
-            <div class="empty-icon" aria-hidden="true">&#9749;</div>
             <?php if ($activeBarangay !== ''): ?>
                 <h2>No orders in <?= esc($activeBarangay) ?></h2>
                 <p>Clear the filter to see every order.</p>
@@ -38,17 +37,17 @@ $countLabel = $activeBarangay === ''
             <?php endif; ?>
         </div>
     <?php else: ?>
-        <table class="admin-table">
+        <table class="admin-table admin-table--orders">
             <thead>
                 <tr>
                     <th>Ref</th>
                     <th>Customer</th>
                     <th>Deliver to</th>
-                    <th>Total</th>
+                    <th class="col-num">Total</th>
                     <th>Payment</th>
                     <th>Status</th>
-                    <th>Date</th>
-                    <th><span class="sr-only">Actions</span></th>
+                    <th class="col-num">Date</th>
+                    <th class="col-actions"><span class="sr-only">Actions</span></th>
                 </tr>
             </thead>
             <tbody>
@@ -65,22 +64,22 @@ $countLabel = $activeBarangay === ''
                     ?>
                     <tr>
                         <td><code><?= esc($order['reference']) ?></code></td>
-                        <td><?= esc($order['customer_name'] ?? '—') ?></td>
+                        <td class="admin-customer"><?= esc($order['customer_name'] ?? '—') ?></td>
                         <td>
                             <?php $deliverTo = formatDeliveryAddress($order); ?>
                             <?php if ($deliverTo === ''): ?>
                                 <span class="admin-meta">&mdash;</span>
                             <?php else: ?>
-                                <span><?= esc($deliverTo) ?></span>
+                                <span class="admin-address"><?= esc($deliverTo) ?></span>
                                 <?php if (! empty($order['delivery_landmark'])): ?>
                                     <span class="admin-meta">Near <?= esc($order['delivery_landmark']) ?></span>
                                 <?php endif; ?>
                             <?php endif; ?>
                         </td>
-                        <td><?= esc(formatPrice($order['total'])) ?></td>
-                        <td><?= esc($order['payment_method']) ?></td>
+                        <td class="admin-num"><?= esc(formatPrice($order['total'])) ?></td>
+                        <td><span class="admin-tag"><?= esc($order['payment_method']) ?></span></td>
                         <td><span class="<?= esc(statusPillClass($status)) ?>"><?= esc(orderStatusLabel($status)) ?></span></td>
-                        <td><?= esc(date('M j, Y H:i', strtotime($order['created_at']))) ?></td>
+                        <td class="admin-date"><?= esc(date('M j, Y H:i', strtotime($order['created_at']))) ?></td>
                         <td class="admin-actions">
                             <?php if ($next !== null): ?>
                                 <form method="post" class="admin-inline-form"
