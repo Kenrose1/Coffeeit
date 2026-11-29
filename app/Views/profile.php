@@ -216,6 +216,18 @@ $orderCount = count($orders);
                                 <span class="ledger-total"><?= esc(formatPrice($order['total'])) ?></span>
                                 <span class="ledger-date"><?= esc(date('M j, Y', strtotime($order['created_at']))) ?></span>
                             </a>
+                            <?php if (in_array($order['status'], ['pending', 'confirmed'], true)): ?>
+                                <!-- Sibling of the row link (never inside it —
+                                     interactive content may not nest). The
+                                     [data-confirm] handler in nav.js owns the
+                                     confirmation dialog. -->
+                                <form method="post" action="/order/cancel" class="ledger-cancel">
+                                    <?= csrf_field() ?>
+                                    <input type="hidden" name="reference" value="<?= esc($order['reference'], 'attr') ?>">
+                                    <button type="submit" class="ledger-cancel-btn"
+                                            data-confirm="Cancel <?= esc($order['reference'], 'attr') ?>? The bags return to stock and this cannot be undone.">Cancel</button>
+                                </form>
+                            <?php endif; ?>
                         </li>
                     <?php endforeach; ?>
                 </ul>

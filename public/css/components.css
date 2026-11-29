@@ -1626,6 +1626,8 @@
 }
 
 .profile-ledger-row {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.3fr) auto auto auto;
   align-items: center;
@@ -1640,6 +1642,8 @@
 }
 
 .profile-ledger > li {
+  display: flex;
+  align-items: center;
   border-bottom: 1px solid var(--border);
 }
 
@@ -1698,6 +1702,32 @@
   margin: 0 0 1rem;
 }
 
+/* Customer cancellation: quiet text action beside the row, red only on
+   hover to flag it as destructive without shouting at rest. */
+.ledger-cancel {
+  position: relative;
+  flex-shrink: 0;
+  margin-left: 0.75rem;
+}
+
+.ledger-cancel-btn {
+  min-height: 44px;
+  padding: 0.6rem 0.5rem;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 200ms ease;
+}
+
+.ledger-cancel-btn:hover {
+  color: #9f2f2d;
+}
+
 @media (max-width: 640px) {
   .profile-form-grid {
     grid-template-columns: 1fr;
@@ -1745,6 +1775,18 @@
 
   .profile-orders {
     padding: 1.5rem 1.25rem;
+  }
+
+  /* Cancel drops below the row instead of squeezing the 2x2 grid. */
+  .profile-ledger > li {
+    flex-wrap: wrap;
+  }
+
+  .ledger-cancel {
+    flex-basis: 100%;
+    margin-left: 0;
+    display: flex;
+    justify-content: flex-end;
   }
 }
 

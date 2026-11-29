@@ -24,6 +24,7 @@ $routes->post('cart/update', 'Home::cartUpdate');
 $routes->post('cart/remove', 'Home::cartRemove');
 $routes->post('checkout/place', 'Home::checkoutPlace');
 $routes->get('order/([A-Za-z0-9-]+)', 'Home::orderPlaced');
+$routes->post('order/cancel', 'Home::orderCancel');
 
 $routes->group('admin', static function ($routes) {
     $routes->get('/', 'Admin::index');

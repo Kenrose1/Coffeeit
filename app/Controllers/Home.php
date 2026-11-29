@@ -838,6 +838,91 @@ class Home extends BaseController
         return view('order_placed', ['order' => $order, 'items' => $items]);
     }
 
+    /**
+     * Customer-initiated cancellation. Mirrors Admin::orderStatus(): the
+     * delivered barrier, the pending/confirmed restock rule and the atomic
+     * stock increments are identical — but the lookup is scoped to the
+     * logged-in user, so a reference can never cancel someone else's order.
+     */
+    public function orderCancel()
+    {
+        if ($response = $this->requireLogin()) {
+            return $response;
+        }
+
+        $reference = trim((string) $this->request->getPost('reference'));
+        $userId    = (int) session()->get('user_id');
+
+        $db    = \Config\Database::connect();
+        $order = $db->table('orders')
+            ->where('reference', $reference)
+            ->where('user_id', $userId)
+            ->get()
+            ->getRowArray();
+
+        if ($order === null) {
+            return redirect()->to('/profile')->with('error', 'Order not found.');
+        }
+
+        $status = (string) $order['status'];
+
+        // Idempotent: a double submit must never restock twice.
+        if ($status === 'cancelled') {
+            return redirect()->to('/profile')->with('success', $reference . ' is already cancelled.');
+        }
+
+        if ($status === 'delivered') {
+            return redirect()->to('/profile')->with('error', 'Delivered orders cannot be cancelled.');
+        }
+
+        // Only pending or confirmed orders still hold unshipped stock.
+        $restock = in_array($status, ['pending', 'confirmed'], true);
+
+        try {
+            $db->transException(true)->transStart();
+
+            $db->table('orders')->where('id', (int) $order['id'])->update([
+                'status'     => 'cancelled',
+                'updated_at' => date('Y-m-d H:i:s'),
+            ]);
+
+            if ($restock) {
+                $items = $db->table('order_items')
+                    ->select('product_id, qty')
+                    ->where('order_id', (int) $order['id'])
+                    ->get()
+                    ->getResultArray();
+
+                foreach ($items as $item) {
+                    // A hard-deleted product has no row left to restock.
+                    if ($item['product_id'] === null) {
+                        continue;
+                    }
+
+                    // Increment in SQL, not read-modify-write, so a concurrent
+                    // order cannot clobber the restored count.
+                    $db->query(
+                        'UPDATE products SET stock = stock + ? WHERE id = ?',
+                        [(int) $item['qty'], (int) $item['product_id']]
+                    );
+                }
+            }
+
+            $db->transComplete();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('critical', 'Customer order cancellation failed: ' . $e->getMessage()
+                . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+
+            return redirect()->to('/profile')->with('error', 'Could not cancel the order. Please try again.');
+        }
+
+        return redirect()->to('/profile')->with(
+            'success',
+            $reference . ' cancelled. The bags went back to stock.'
+        );
+    }
+
     public function contact(): string
     {
         return view('contact');
