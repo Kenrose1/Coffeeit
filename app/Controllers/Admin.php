@@ -186,6 +186,57 @@ class Admin extends BaseController
     }
 
     /**
+     * Single-order detail view: receipt items, customer contact, delivery
+     * facts, and the same one-click status controls as the table.
+     *
+     * CI4 passes captured segments only to Closure handlers, so the
+     * reference is read from the URI. Segment 3 is absolute even inside
+     * the admin group: /admin/orders/{reference}.
+     */
+    public function orderShow()
+    {
+        if ($response = $this->requireAdmin()) {
+            return $response;
+        }
+
+        $reference = (string) $this->request->getUri()->getSegment(3);
+        $db        = \Config\Database::connect();
+
+        $order = $db->table('orders')
+            ->select('orders.*, users.name AS customer_name, users.email AS customer_email')
+            ->join('users', 'users.id = orders.user_id', 'left')
+            ->where('orders.reference', $reference)
+            ->get()
+            ->getRowArray();
+
+        if ($order === null) {
+            // Same handling as orderStatus(): a stale reference lands the
+            // admin back on the table with an explanation.
+            return redirect()->to('/admin/orders')->with('error', 'Order not found.');
+        }
+
+        $items = $db->table('order_items')
+            ->where('order_id', $order['id'])
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        // Only the next legal step is offered, mirroring the table row.
+        $next = match ((string) $order['status']) {
+            'pending'   => ['confirmed', 'Confirm'],
+            'confirmed' => ['delivered', 'Mark delivered'],
+            default     => null,
+        };
+
+        return view('admin/order_view', [
+            'title' => (string) $order['reference'],
+            'order' => $order,
+            'items' => $items,
+            'next'  => $next,
+        ]);
+    }
+
+    /**
      * Move an order through its lifecycle.
      *
      * pending -> confirmed -> delivered, with cancelled as the off-ramp.
@@ -219,13 +270,20 @@ class Admin extends BaseController
             return redirect()->to('/admin/orders')->with('error', 'Order not found.');
         }
 
+        // Actions posted from the detail page carry return=detail so the
+        // admin lands back on the order they were reading; the table posts
+        // nothing and keeps its old behavior.
+        $back = $this->request->getPost('return') === 'detail'
+            ? '/admin/orders/' . rawurlencode((string) $order['reference'])
+            : '/admin/orders';
+
         if ($order['status'] === $status) {
-            return redirect()->to('/admin/orders')
+            return redirect()->to($back)
                 ->with('success', $order['reference'] . ' is already ' . $status . '.');
         }
 
         if ($order['status'] === 'delivered' && $status === 'cancelled') {
-            return redirect()->to('/admin/orders')
+            return redirect()->to($back)
                 ->with('error', 'Delivered orders cannot be cancelled.');
         }
 
@@ -266,7 +324,7 @@ class Admin extends BaseController
             log_message('critical', 'Order status change failed: ' . $e->getMessage()
                 . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
 
-            return redirect()->to('/admin/orders')
+            return redirect()->to($back)
                 ->with('error', 'Could not update the order. Please try again.');
         }
 
@@ -275,7 +333,7 @@ class Admin extends BaseController
             $message .= ' Stock returned to the catalog.';
         }
 
-        return redirect()->to('/admin/orders')->with('success', $message);
+        return redirect()->to($back)->with('success', $message);
     }
 
     public function users()

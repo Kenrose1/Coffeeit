@@ -38,6 +38,7 @@ $routes->group('admin', static function ($routes) {
     $routes->post('products/([0-9]+)/restore', 'Admin::productRestore');
     $routes->post('products/([0-9]+)/delete', 'Admin::productDelete');
     $routes->get('orders', 'Admin::orders');
+    $routes->get('orders/([A-Za-z0-9-]+)', 'Admin::orderShow');
     $routes->post('orders/([0-9]+)/status', 'Admin::orderStatus');
     $routes->get('users', 'Admin::users');
     $routes->get('users/([0-9]+)/edit', 'Admin::userEdit');

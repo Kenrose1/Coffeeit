@@ -63,7 +63,7 @@ $countLabel = $activeBarangay === ''
                     };
                     ?>
                     <tr>
-                        <td><code><?= esc($order['reference']) ?></code></td>
+                        <td><a class="admin-ref" href="<?= base_url('admin/orders/' . rawurlencode((string) $order['reference'])) ?>"><code><?= esc($order['reference']) ?></code></a></td>
                         <td class="admin-customer"><?= esc($order['customer_name'] ?? '—') ?></td>
                         <td>
                             <?php $deliverTo = formatDeliveryAddress($order); ?>
