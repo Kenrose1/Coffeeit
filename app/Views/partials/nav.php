@@ -11,9 +11,9 @@
     <ul class="links" id="primary-menu">
         <?php $seg = strtolower(service('request')->getUri()->getSegment(1) ?? ''); ?>
         <li><a href="/" <?= $seg === '' ? 'aria-current="page"' : '' ?>>Home</a></li>
-        <li><a href="/about" <?= $seg === 'about' ? 'aria-current="page"' : '' ?>>About us</a></li>
         <li><a href="/products" <?= $seg === 'products' ? 'aria-current="page"' : '' ?>>Products</a></li>
         <li><a href="/contact" <?= $seg === 'contact' ? 'aria-current="page"' : '' ?>>Contact</a></li>
+        <li><a href="/about" <?= $seg === 'about' ? 'aria-current="page"' : '' ?>>About us</a></li>
     </ul>
     <div class="actions">
         <!-- Account button still uses a raster icon; see assets-src for the original art. -->

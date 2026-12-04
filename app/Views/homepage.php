@@ -43,21 +43,21 @@ $arrivalLabel = estimatedArrivalLabel($arrivalEarliest, $arrivalLatest);
         <section class="popular-picks">
             <div class="section-inner">
             <h2 class="section-title">Popular Picks</h2>
-            <div class="product-grid">
-                <?php foreach ($products as $index => $product): ?>
-                <div class="product-card<?= $index === 0 ? ' product-card--feature' : '' ?>">
-                    <?php $pill = badgeClass($product['badge']); ?>
-                    <?php if ($pill !== ''): ?>
-                    <span class="best-seller-pill <?= esc($pill) ?>"><?= esc(strtoupper($product['badge'])) ?></span>
-                    <?php endif; ?>
-                    <div class="product-img-wrap">
-                        <img src="<?= productImageUrl($product['image']) ?>" alt="<?= esc($product['name']) ?>" class="product-img">
-                    </div>
-                    <h3><?= esc($product['name']) ?></h3>
-                    <p class="product-price"><?= esc(formatPrice($product['price'])) ?></p>
-                    <p class="product-desc"><?= esc($product['description']) ?></p>
-                    <p class="card-arrival">Roasted to order · arrives <?= esc($arrivalLabel) ?></p>
-                </div>
+            <p class="card-arrival picks-arrival">Roasted to order · arrives <?= esc($arrivalLabel) ?></p>
+            <div class="popular-picks-grid">
+                <?php foreach ($products as $product): ?>
+                    <article class="product-card popular-pick">
+                        <?php $pill = badgeClass($product['badge']); ?>
+                        <?php if ($pill !== ''): ?>
+                        <span class="best-seller-pill <?= esc($pill) ?>"><?= esc(strtoupper((string) $product['badge'])) ?></span>
+                        <?php endif; ?>
+                        <div class="product-img-wrap">
+                            <img src="<?= productImageUrl($product['image']) ?>" alt="<?= esc($product['name']) ?>" class="product-img">
+                        </div>
+                        <h3><?= esc($product['name']) ?></h3>
+                        <p class="product-price"><?= esc(formatPrice($product['price'])) ?></p>
+                        <p class="product-desc"><?= esc($product['description']) ?></p>
+                    </article>
                 <?php endforeach; ?>
             </div>
             <a href="/products" class="btn-view-all">View All Products →</a>
