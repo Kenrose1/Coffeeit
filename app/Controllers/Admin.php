@@ -311,6 +311,18 @@ class Admin extends BaseController
 
             $db->table('orders')->where('id', $id)->update(['status' => $status, 'updated_at' => date('Y-m-d H:i:s')]);
 
+            // The alert is part of the same transaction: a failed insert
+            // rolls the status back rather than promising a change that did
+            // not survive. Same-status submissions return above, so this
+            // cannot duplicate on a double submit.
+            if (in_array($status, ['confirmed', 'delivered', 'cancelled'], true)) {
+                service('notifications')->notifyOrderStatus(
+                    (int) $order['user_id'],
+                    (string) $order['reference'],
+                    $status
+                );
+            }
+
             if ($restock) {
                 $items = $db->table('order_items')
                     ->select('product_id, qty')
@@ -546,7 +558,14 @@ class Admin extends BaseController
         }
 
         $data['created_at'] = date('Y-m-d H:i:s');
-        \Config\Database::connect()->table('products')->insert($data);
+        $db = \Config\Database::connect();
+        $db->table('products')->insert($data);
+
+        // A new product created with a badge joins Popular Picks immediately.
+        $newProduct = $this->findProduct((int) $db->insertID());
+        if ($newProduct !== null) {
+            service('notifications')->notifyPopularPick($newProduct);
+        }
 
         return redirect()->to('/admin/products')->with('success', 'Product added.');
     }
@@ -624,6 +643,29 @@ class Admin extends BaseController
         $data['updated_at'] = date('Y-m-d H:i:s');
         \Config\Database::connect()->table('products')->where('id', $id)->update($data);
 
+        // Compare against the pre-update row so each alert fires only on a
+        // real transition: first badge, zero-to-positive stock, lower price.
+        $updatedProduct = array_merge($product, $data);
+        $updatedProduct['id'] = $id;
+
+        $oldBadge = (string) ($product['badge'] ?? '');
+        $newBadge = (string) ($data['badge'] ?? '');
+
+        if ($oldBadge === '' && $newBadge !== '') {
+            service('notifications')->notifyPopularPick($updatedProduct);
+        }
+
+        if ((int) ($product['stock'] ?? 0) === 0 && (int) ($data['stock'] ?? 0) > 0) {
+            service('notifications')->notifyBackInStock($updatedProduct);
+        }
+
+        if ((float) ($data['price'] ?? 0) < (float) ($product['price'] ?? 0)) {
+            service('notifications')->notifyPriceDrop(
+                $updatedProduct,
+                (string) ($product['price'] ?? '')
+            );
+        }
+
         return redirect()->to('/admin/products')->with('success', 'Product updated.');
     }
 
@@ -685,6 +727,15 @@ class Admin extends BaseController
         \Config\Database::connect()->table('products')
             ->where('id', $id)
             ->update(['is_active' => 1, 'updated_at' => date('Y-m-d H:i:s')]);
+
+        // Restoring a roast re-announces it to previous buyers, but only
+        // when it can actually be bought again: live and in stock. A restore
+        // with zero stock waits for the stock edit that makes it real.
+        $restored = $this->findProduct($id);
+        if ($restored !== null) {
+            service('notifications')->notifyPopularPick($restored);
+            service('notifications')->notifyBackInStock($restored);
+        }
 
         return redirect()->to('/admin/products')
             ->with('success', $product['name'] . ' is back on the storefront.');

@@ -69,6 +69,194 @@
   max-width: 14rem;
 }
 
+/* Topbar right cluster: notification bell + admin identity. */
+.admin-topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Admin notification bell: light panel on the light workspace. New-order
+   alerts are scoped to type=admin_order, so customer broadcasts never mix
+   into the dashboard. */
+.admin-topbar-actions .notification-dropdown {
+  position: relative;
+}
+
+.admin-topbar-actions .notification-bell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.admin-topbar-actions .notification-bell:hover,
+.admin-topbar-actions .notification-bell:focus-visible {
+  background: var(--surface-muted);
+}
+
+.admin-topbar-actions .notification-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.22rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #2b1e16;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.admin-topbar-actions .notification-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(340px, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(17, 17, 17, 0.08);
+  z-index: 70;
+}
+
+.admin-topbar-actions .notification-dropdown.open .notification-menu {
+  display: block;
+}
+
+.admin-topbar-actions .notification-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.admin-topbar-actions .notification-menu-head p {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.admin-topbar-actions .notification-read-all {
+  padding: 0.3rem 0.55rem;
+  border: 1px solid rgba(200, 149, 106, 0.55);
+  border-radius: 6px;
+  background: transparent;
+  color: #6f4e37;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.admin-topbar-actions .notification-read-all:hover {
+  background: var(--accent);
+  color: #2b1e16;
+}
+
+.admin-topbar-actions .notification-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+
+.admin-topbar-actions .notification-item {
+  position: relative;
+}
+
+.admin-topbar-actions .notification-item.is-unread::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.7rem;
+  bottom: 0.7rem;
+  width: 2px;
+  background: var(--accent);
+}
+
+.admin-topbar-actions .notification-item + .notification-item {
+  border-top: 1px solid var(--border);
+}
+
+.admin-topbar-actions .notification-item form {
+  margin: 0;
+}
+
+.admin-topbar-actions .notification-link {
+  display: grid;
+  gap: 0.22rem;
+  width: 100%;
+  min-height: 64px;
+  padding: 0.75rem 1rem 0.75rem 1.1rem;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.admin-topbar-actions .notification-link:hover,
+.admin-topbar-actions .notification-link:focus-visible {
+  background: var(--surface-muted);
+}
+
+.admin-topbar-actions .notification-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.admin-topbar-actions .notification-body {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.admin-topbar-actions .notification-time {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+}
+
+.admin-topbar-actions .notification-item.is-read .notification-title,
+.admin-topbar-actions .notification-item.is-read .notification-body {
+  color: var(--text-muted);
+}
+
+.admin-topbar-actions .notification-empty {
+  margin: 0;
+  padding: 1.5rem 1rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 /* Right sidebar (dark glass, nav-pill recipe) */
 .admin-sidebar {
   position: sticky;

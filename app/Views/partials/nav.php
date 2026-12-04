@@ -16,6 +16,7 @@
         <li><a href="/about" <?= $seg === 'about' ? 'aria-current="page"' : '' ?>>About us</a></li>
     </ul>
     <div class="actions">
+        
         <!-- Account button still uses a raster icon; see assets-src for the original art. -->
         <div class="user-dropdown" data-dropdown>
             <?php $navUser = (bool) session()->get('logged_in'); ?>
@@ -49,6 +50,7 @@
                 <?php endif; ?>
             </ul>
         </div>
+        <?= view_cell('NotificationBellCell::storefront') ?>
         <?php
         $cart = (array) session()->get('cart', []);
         $cartCount = array_sum(array_map('intval', $cart));

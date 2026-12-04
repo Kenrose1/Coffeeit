@@ -19,14 +19,19 @@ use CodeIgniter\Config\BaseService;
  */
 class Services extends BaseService
 {
-    /*
-     * public static function example($getShared = true)
-     * {
-     *     if ($getShared) {
-     *         return static::getSharedInstance('example');
-     *     }
+    /**
+     * Persistent in-app notifications: creation, unread counts, and read
+     * receipts. Shared so calls made inside an order transaction reuse the
+     * same database connection and commit or roll back with it.
      *
-     *     return new \CodeIgniter\Example();
-     * }
+     * @return \App\Libraries\NotificationService
      */
+    public static function notifications(bool $getShared = true)
+    {
+        if ($getShared) {
+            return static::getSharedInstance('notifications');
+        }
+
+        return new \App\Libraries\NotificationService();
+    }
 }

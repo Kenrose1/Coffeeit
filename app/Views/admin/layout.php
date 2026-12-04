@@ -16,9 +16,12 @@
                 <p class="admin-eyebrow">CoffeeIT Admin</p>
                 <h1><?= esc($title ?? 'Roastery Dashboard') ?></h1>
                 <?php $adminName = session()->get('user_name') ?: 'Admin'; ?>
-                <div class="admin-user">
-                    <span class="admin-avatar" aria-hidden="true"><?= esc(strtoupper(substr(trim($adminName), 0, 1))) ?></span>
-                    <span class="admin-username"><?= esc($adminName) ?></span>
+                <div class="admin-topbar-actions">
+                    <?= view_cell('NotificationBellCell::admin') ?>
+                    <div class="admin-user">
+                        <span class="admin-avatar" aria-hidden="true"><?= esc(strtoupper(substr(trim($adminName), 0, 1))) ?></span>
+                        <span class="admin-username"><?= esc($adminName) ?></span>
+                    </div>
                 </div>
             </header>
             <?php if (session()->getFlashdata('success')): ?>

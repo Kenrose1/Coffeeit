@@ -3,7 +3,7 @@ CoffeeIT Database Explanation
 
 Database: MySQL (coffeeit_db), charset utf8mb4, collation utf8mb4_general_ci
 Framework: CodeIgniter 4
-Tables: users, products, orders, order_items, migrations
+Tables: users, products, orders, order_items, notifications, notification_reads, migrations
 
 ================================================================
 TABLE: users
@@ -96,6 +96,40 @@ Columns:
 - updated_at DATETIME NULL
 
 ================================================================
+TABLE: notifications
+===============================================================
+One row per alert. user_id is NULL for broadcasts, set for personal alerts.
+
+Columns:
+- id         INT unsigned, PRIMARY KEY, AUTO_INCREMENT
+- user_id    INT unsigned NULL
+             FOREIGN KEY -> users.id ON DELETE CASCADE ON UPDATE CASCADE
+             (NULL = broadcast to every signed-in customer)
+- type       VARCHAR(40) NOT NULL
+             order_confirmed, order_delivered, order_cancelled,
+             admin_order, popular_pick, back_in_stock, price_drop
+- title      VARCHAR(120) NOT NULL
+- body       VARCHAR(255) NOT NULL
+- url        VARCHAR(255) NOT NULL   (internal app path opened on click)
+- created_at DATETIME NOT NULL
+- KEY (user_id, created_at)
+- KEY (type, created_at)
+
+===============================================================
+TABLE: notification_reads
+===============================================================
+One read receipt per user per notification, so a broadcast stays unread for
+everyone until each customer opens it, without duplicating the broadcast row.
+
+Columns:
+- notification_id INT unsigned NOT NULL
+                  FOREIGN KEY -> notifications.id ON DELETE CASCADE ON UPDATE CASCADE
+- user_id         INT unsigned NOT NULL
+                  FOREIGN KEY -> users.id ON DELETE CASCADE ON UPDATE CASCADE
+- read_at         DATETIME NOT NULL
+- PRIMARY KEY (notification_id, user_id)
+
+===============================================================
 TABLE: migrations
 ================================================================
 CodeIgniter's internal migration tracker (version, class, group, namespace, time, batch).
@@ -125,6 +159,15 @@ RELATIONSHIPS
    orders stores a snapshot taken at checkout, so an order stays correct even
    if the profile is later changed.
 
+6) users 1 -> N notifications
+   notifications.user_id references users.id. A NULL user_id is a broadcast
+   visible to every signed-in customer rather than one account.
+
+7) notifications 1 -> N notification_reads
+   notification_reads records which user has opened which notification.
+   Both foreign keys cascade, so deleting a user or notification cleans up
+   its receipts.
+
 ================================================================
 KEY BUSINESS RULES (from application code)
 ================================================================
@@ -144,6 +187,21 @@ KEY BUSINESS RULES (from application code)
   possible combination of its parts (386 characters).
 - Admin overview joins orders to users to display customer names.
 - Orders can be filtered by delivery_barangay (indexed column).
+- Notifications are created inside the same transaction as the event they
+  describe: checkout (new-order alerts for admins), admin status changes
+  (approved / arrived / cancelled) and customer cancellation. A failed alert
+  rolls the event back rather than leaving an unrecorded promise.
+- "Order arrived" follows the admin marking an order delivered; it never
+  fires merely because the estimated arrival date passed.
+- Popular Pick alerts are broadcasts (user_id NULL) and expire from the
+  bell after 30 days. Personal order alerts stay visible.
+- Back-in-stock and price-drop alerts reach customers who previously bought
+  that product (cancelled orders excluded). Back in stock requires the
+  product to be active with stock above zero, so restoring a retired roast
+  with zero stock does not send a false alert.
+- Reading a notification is a POST action with CSRF protection. A user can
+  only open their own personal alerts or public broadcasts, never another
+  customer's alert.
 
 ================================================================
 CURRENT DATA (snapshot)
@@ -152,3 +210,5 @@ CURRENT DATA (snapshot)
 - products:    10 rows
 - orders:      10 rows
 - order_items: 12 rows
+- notifications: 0 rows
+- notification_reads: 0 rows

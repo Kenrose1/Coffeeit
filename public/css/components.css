@@ -331,6 +331,178 @@
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+/* Notification bell: same dark glass language as the account dropdown.
+   Unread state is a quiet accent bar, not a second red badge. */
+.notification-dropdown {
+  position: relative;
+}
+
+.notification-bell {
+  position: relative;
+}
+
+.notification-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.22rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #2b1e16;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.notification-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(340px, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0;
+  background: rgba(17, 17, 17, 0.94);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  box-shadow:
+    0 12px 40px rgba(17, 17, 17, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  z-index: 70;
+}
+
+.notification-dropdown.open .notification-menu {
+  display: block;
+}
+
+.notification-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem 0.6rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.notification-menu-head p {
+  margin: 0;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.notification-menu-head form {
+  margin: 0;
+}
+
+.notification-read-all {
+  padding: 0.3rem 0.55rem;
+  border: 1px solid rgba(200, 149, 106, 0.55);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.notification-read-all:hover {
+  background: var(--accent);
+  color: #2b1e16;
+}
+
+.notification-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+
+.notification-item {
+  position: relative;
+}
+
+.notification-item.is-unread::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.7rem;
+  bottom: 0.7rem;
+  width: 2px;
+  background: var(--accent);
+}
+
+.notification-item + .notification-item {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.notification-item form {
+  margin: 0;
+}
+
+.notification-link {
+  display: grid;
+  gap: 0.22rem;
+  width: 100%;
+  min-height: 64px;
+  padding: 0.75rem 1rem 0.75rem 1.1rem;
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.notification-link:hover,
+.notification-link:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.notification-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.notification-body {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.notification-time {
+  color: rgba(255, 255, 255, 0.45);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+}
+
+.notification-item.is-read .notification-title,
+.notification-item.is-read .notification-body {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.notification-empty {
+  margin: 0;
+  padding: 1.5rem 1rem;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 /* Mobile: hamburger dropdown panel under the pill */
 @media (max-width: 767px) {
   .site-nav {

@@ -782,6 +782,15 @@ class Home extends BaseController
                     ->update(['stock' => (int) $line['product']['stock'] - (int) $line['qty']]);
             }
 
+            // Admins hear about every checkout. This rides the same
+            // transaction, so a failed alert rolls the order back rather
+            // than leaving an order nobody was told about.
+            service('notifications')->notifyAdminOrder(
+                $reference,
+                (string) session()->get('user_name'),
+                (float) $total
+            );
+
             $db->transComplete();
         } catch (\Throwable $e) {
             $db->transRollback();
@@ -904,6 +913,14 @@ class Home extends BaseController
                 'status'     => 'cancelled',
                 'updated_at' => date('Y-m-d H:i:s'),
             ]);
+
+            // The receipt is part of the cancellation transaction, so an
+            // order can never be cancelled without its owner being told.
+            service('notifications')->notifyOrderStatus(
+                $userId,
+                $reference,
+                'cancelled'
+            );
 
             if ($restock) {
                 $items = $db->table('order_items')
