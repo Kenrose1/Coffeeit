@@ -1095,8 +1095,14 @@
    the Profile direction): system serif display, hairline separators, no
    card shells, no photography dependency. */
 .about-page {
-  max-width: 880px;
-  padding: 3.5rem 0 5rem;
+  padding: 0 0 5rem;
+}
+
+/* Body column for the editorial sections below the banner. The banner uses
+   the shared .container so its text starts at the same edge as Contact. */
+.about-page-inner {
+  width: min(880px, calc(100% - 2rem));
+  margin: 0 auto;
 }
 
 /* Shared banner eyebrow: also used by the Products and Contact pages,
@@ -1112,8 +1118,22 @@
 }
 
 .about-hero {
-  padding-bottom: 2.5rem;
-  border-bottom: 1px solid var(--border);
+  padding: 3.5rem 0 2.5rem;
+}
+
+/* About hero shares the Contact banner's brown band so both page
+   headers read as the same surface. */
+.about-hero.about-banner {
+  padding: 4.5rem 0 3.5rem;
+  margin-bottom: 0;
+}
+
+.about-hero.about-banner .about-hero-eyebrow {
+  color: #d9a066;
+}
+
+.about-hero.about-banner .about-hero-meta {
+  color: rgba(255, 255, 255, 0.78);
 }
 
 .about-hero-eyebrow {
@@ -1276,10 +1296,6 @@
 }
 
 @media (max-width: 768px) {
-  .about-page {
-    padding-top: 2.5rem;
-  }
-
   .about-story,
   .about-value-row {
     grid-template-columns: 1fr;
