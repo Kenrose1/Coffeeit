@@ -867,12 +867,16 @@
   }
 }
 
-/* About page (light theme) */
+/* About page — typography-led minimalism (minimalist-ui protocol, matching
+   the Profile direction): system serif display, hairline separators, no
+   card shells, no photography dependency. */
 .about-page {
-  max-width: 900px;
-  padding: 2rem 0 4rem;
+  max-width: 880px;
+  padding: 3.5rem 0 5rem;
 }
 
+/* Shared banner eyebrow: also used by the Products and Contact pages,
+   which is why this rule stays global and unstyled by .about-page. */
 .about-eyebrow {
   font-family: var(--font-mono);
   font-size: 0.8rem;
@@ -883,38 +887,184 @@
   margin: 0 0 0.75rem;
 }
 
-.about-page h1 {
-  font-size: clamp(2.5rem, 5vw, 4rem);
-  margin: 0 0 1.5rem;
+.about-hero {
+  padding-bottom: 2.5rem;
+  border-bottom: 1px solid var(--border);
 }
 
-.about-lead {
-  font-size: 1.15rem;
-}
-
-.about-values {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1.5rem;
-  margin: 2.5rem 0;
-}
-
-.about-value-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 1.5rem 1.25rem;
-}
-
-.about-value-card h3 {
-  font-size: 1.05rem;
-  margin: 0 0 0.4rem;
-}
-
-.about-value-card p {
+.about-hero-eyebrow {
+  margin: 0 0 1rem;
   color: var(--text-muted);
-  font-size: 0.92rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.about-hero h1 {
+  font-family: var(--font-serif);
+  font-size: clamp(2.5rem, 6vw, 4.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  margin: 0 0 1rem;
+}
+
+.about-hero-meta {
   margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+
+/* Founder story: editorial two-column — quiet label left, prose right. */
+.about-story {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+  gap: 1rem 3.5rem;
+  padding: 2.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.about-story-label {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+.about-story-lead {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  line-height: 1.5;
+  margin: 0 0 1rem;
+}
+
+.about-story-body p {
+  margin: 0 0 1rem;
+}
+
+.about-story-body p:last-child {
+  margin-bottom: 0;
+}
+
+/* Values continue the narrative as hairline rows, not a card grid. */
+.about-value-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+  gap: 0.5rem 3.5rem;
+  padding: 1.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.about-value-row h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.about-value-row p {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+/* Product lineup: an editorial index; each name is a working search link. */
+.about-lineup {
+  padding-top: 2.5rem;
+}
+
+.about-lineup-label {
+  margin: 0 0 1.25rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.about-lineup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.about-lineup-list li {
+  border-bottom: 1px solid var(--border);
+}
+
+.about-lineup-list a {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 44px;
+  padding: 0.85rem 0;
+  color: var(--text);
+  text-decoration: none;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  transition: color 200ms ease;
+}
+
+.about-lineup-list a::after {
+  content: '\2192';
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  transition: color 200ms ease;
+}
+
+.about-lineup-list a:hover,
+.about-lineup-list a:focus-visible {
+  color: var(--accent);
+}
+
+.about-lineup-list a:hover::after,
+.about-lineup-list a:focus-visible::after {
+  color: var(--accent);
+}
+
+/* Closing CTA. */
+.about-cta {
+  padding-top: 2.5rem;
+}
+
+/* Page-scoped CTA: quiet rectangle, consistent with the Profile protocol.
+   The global .btn-view-all keeps its accent pill on products/homepage. */
+.about-page .btn-view-all {
+  margin-top: 0;
+  background: #111111;
+  color: #ffffff;
+  border-radius: 6px;
+  transition: background-color 200ms ease, transform 200ms ease;
+}
+
+.about-page .btn-view-all:hover {
+  background: #333333;
+  color: #ffffff;
+  transform: none;
+}
+
+.about-page .btn-view-all:active {
+  transform: scale(0.98);
+}
+
+@media (max-width: 768px) {
+  .about-page {
+    padding-top: 2.5rem;
+  }
+
+  .about-story,
+  .about-value-row {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+
+  .about-lineup-list a {
+    font-size: 1.1rem;
+  }
 }
 
 /* Contact page: a direct, useful support surface rather than a row of
@@ -1287,21 +1437,8 @@
 }
 
 
-.about-lineup {
-  margin: 2rem 0 1rem;
-}
-
-@media (max-width: 768px) {
-  .about-values {
-    grid-template-columns: 1fr;
-  }
-}
-
 .about-banner {
-  background:
-    linear-gradient(rgba(43, 30, 22, 0.70), rgba(43, 30, 22, 0.70)),
-    /* Background picture for the banner on product page */
-    url('none') center / cover no-repeat;
+  background: linear-gradient(rgba(43, 30, 22, 0.70), rgba(43, 30, 22, 0.70));
   padding: 4.5rem 0 3.5rem;
   margin-bottom: 2.2rem;
 }
