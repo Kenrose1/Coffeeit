@@ -15,6 +15,12 @@
   min-height: 100vh;
 }
 
+/* Allow long tables / the horizontally scrollable analytics chart to stay
+   inside the main column instead of widening the whole admin page. */
+.admin-main {
+  min-width: 0;
+}
+
 /* Topbar */
 .admin-topbar {
   display: flex;
@@ -1431,5 +1437,406 @@
   .admin-danger-zone form,
   .admin-danger-zone .admin-btn {
     width: 100%;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Analytics page                                                      */
+/* ------------------------------------------------------------------ */
+
+.analytics-range {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.analytics-period-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 0.3rem;
+}
+
+.analytics-period strong {
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+}
+
+.analytics-comparison {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  margin-top: 0.2rem;
+}
+
+.analytics-range-list {
+  display: flex;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.analytics-range-list a {
+  display: inline-block;
+  padding: 0.45rem 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.analytics-range-list a:hover {
+  background: var(--surface-muted);
+  border-color: var(--text-muted);
+}
+
+.analytics-range-list a[aria-current="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #2b1e16;
+}
+
+.analytics-range-list a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.analytics-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.analytics-delta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  margin: 0 0 0.4rem;
+}
+
+.analytics-delta--positive {
+  color: #2f6b34;
+}
+
+.analytics-delta--negative {
+  color: #b91c1c;
+}
+
+.analytics-delta--flat {
+  color: var(--text-muted);
+}
+
+.analytics-trend {
+  margin-bottom: 1.5rem;
+}
+
+.analytics-figure {
+  margin: 0;
+}
+
+.analytics-caption {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+  margin-bottom: 1rem;
+}
+
+/* The chart scrolls horizontally rather than compressing: 90 daily bars in a
+   narrow panel would otherwise collapse into an unreadable smear. */
+.analytics-chart-scroll {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+}
+
+/* The inline min-width sets a range-specific floor so bars remain legible on
+   narrow screens; both the plot and its axis share that same width. */
+.analytics-plot {
+  width: 100%;
+}
+
+.analytics-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  width: 100%;
+  height: 200px;
+  padding-top: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.analytics-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  max-width: none;
+  margin: 0.5rem 0 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+}
+
+.analytics-bar-column {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  flex: 1 1 0;
+  min-width: 4px;
+  height: 100%;
+}
+
+.analytics-bar {
+  width: 100%;
+  min-height: 0;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+}
+
+.analytics-bar--zero {
+  background: var(--surface-muted);
+  border: 1px dashed var(--border);
+  border-bottom: none;
+}
+
+.analytics-data {
+  margin-top: 1.25rem;
+}
+
+.analytics-data summary {
+  cursor: pointer;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text);
+  padding: 0.35rem 0;
+}
+
+.analytics-data summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.analytics-data[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+.analytics-pagination-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  margin-top: 1rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.analytics-pagination-summary {
+  max-width: none;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-pagination ul {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.analytics-pagination a,
+.analytics-pagination [aria-current="page"],
+.analytics-pagination [aria-disabled="true"] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.analytics-pagination a:hover {
+  background: var(--surface-muted);
+  border-color: var(--text-muted);
+}
+
+.analytics-pagination [aria-current="page"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #2b1e16;
+}
+
+.analytics-pagination [aria-disabled="true"] {
+  color: var(--text-muted);
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.analytics-pagination a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.analytics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.analytics-products,
+.analytics-delivery {
+  margin-bottom: 1.5rem;
+}
+
+/* Status mix: a single proportional bar. Segments are decorative — the list
+   beneath carries every number as text, so colour is never the only signal. */
+.analytics-status-bar {
+  display: flex;
+  width: 100%;
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--surface-muted);
+  margin-bottom: 1rem;
+}
+
+.analytics-status-segment--pending {
+  background: #e8b45a;
+}
+
+.analytics-status-segment--confirmed {
+  background: #5b9dc9;
+}
+
+.analytics-status-segment--delivered {
+  background: #5a9a5f;
+}
+
+.analytics-status-segment--cancelled {
+  background: #d16b6b;
+}
+
+.analytics-status-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.analytics-status-list li {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.analytics-status-list strong {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 3ch;
+}
+
+.analytics-status-list li > span:last-child {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 5ch;
+  text-align: right;
+}
+
+.analytics-footnote {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  margin: 1rem 0 0;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.analytics-empty {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  margin: 0;
+  padding: 1.5rem 0;
+}
+
+.analytics-table .admin-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.analytics-table td:first-child {
+  font-weight: 600;
+}
+
+.analytics-method {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  margin: 0;
+  padding-top: 0.5rem;
+}
+
+@media (max-width: 1100px) {
+  .analytics-kpis {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .analytics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .analytics-kpis {
+    grid-template-columns: 1fr;
+  }
+
+  .analytics-range {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .analytics-range-list a {
+    display: block;
+    text-align: center;
   }
 }

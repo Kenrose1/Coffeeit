@@ -32,6 +32,7 @@ $routes->get('notifications/poll', 'Notifications::poll');
 $routes->group('admin', static function ($routes) {
     $routes->get('/', 'Admin::index');
     $routes->get('overview', 'Admin::overview');
+    $routes->get('analytics', 'Admin::analytics');
     $routes->get('products', 'Admin::products');
     $routes->get('products/create', 'Admin::productCreate');
     $routes->post('products', 'Admin::productStore');

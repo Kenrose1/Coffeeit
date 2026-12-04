@@ -6,6 +6,7 @@
     </a>
     <ul class="admin-links">
         <li><a href="/admin/overview" <?= $seg === 'overview' ? 'aria-current="page"' : '' ?>>Overview</a></li>
+        <li><a href="/admin/analytics" <?= $seg === 'analytics' ? 'aria-current="page"' : '' ?>>Analytics</a></li>
         <li><a href="/admin/products" <?= $seg === 'products' ? 'aria-current="page"' : '' ?>>Product List</a></li>
         <li><a href="/admin/orders" <?= $seg === 'orders' ? 'aria-current="page"' : '' ?>>Orders</a></li>
         <li><a href="/admin/users" <?= $seg === 'users' ? 'aria-current="page"' : '' ?>>Users</a></li>

@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Libraries\AdminAnalytics;
 use CodeIgniter\HTTP\Files\UploadedFileInterface;
 
 // Admin panel: logged-in administrators only.
@@ -44,15 +45,19 @@ class Admin extends BaseController
         $outOfStock = $db->table('products')->where('stock', 0)->countAllResults();
         $orderCount = $db->table('orders')->countAllResults();
         $cancelledCount = $db->table('orders')->where('status', 'cancelled')->countAllResults();
+        // Realized sales: only orders that reached delivery, using the same
+        // definition as the Analytics page. COD orders that are still pending
+        // or confirmed have not earned money yet.
         $revenue = (float) $db->table('orders')
             ->selectSum('total')
-            ->where('status !=', 'cancelled')
+            ->where('status', 'delivered')
+            ->where('delivered_at IS NOT NULL', null, false)
             ->get()
             ->getRow()
             ->total;
 
         $stats = [
-            ['label' => 'Revenue', 'value' => formatPrice($revenue ?: 0), 'note' => 'Paid orders'],
+            ['label' => 'Delivered sales', 'value' => formatPrice($revenue ?: 0), 'note' => 'Delivered orders'],
             ['label' => 'Orders', 'value' => (string) $orderCount, 'note' => 'All time'],
             ['label' => 'Products', 'value' => (string) $productCount, 'note' => 'Active listings'],
             ['label' => 'Users', 'value' => (string) $userCount, 'note' => 'Registered accounts'],
@@ -125,6 +130,42 @@ class Admin extends BaseController
             'activity' => $activity,
             'recentOrders' => $recentOrders,
             'attention' => $attention,
+        ]);
+    }
+
+    /**
+     * Sales and order analytics, scoped to the signed-in administrator.
+     *
+     * The range query parameter is whitelisted rather than cast blindly, so a
+     * malformed value falls back to the 30-day default.
+     */
+    public function analytics()
+    {
+        if ($response = $this->requireAdmin()) {
+            return $response;
+        }
+
+        $range = (string) $this->request->getGet('range');
+        $days  = in_array($range, ['7', '30', '90'], true) ? (int) $range : 30;
+
+        $report = (new AdminAnalytics(\Config\Database::connect()))->report($days);
+
+        // The report is intentionally capped at 90 days, so paginate only the
+        // accessible table in PHP; the chart and its KPIs always retain the
+        // complete selected range. A supplied page query also keeps the table
+        // expanded after a native-link navigation.
+        $pageQuery = $this->request->getGet('page');
+        $tablePage = is_scalar($pageQuery) && ctype_digit((string) $pageQuery)
+            ? max(1, (int) $pageQuery)
+            : 1;
+        $tablePages = max(1, (int) ceil(count($report['trend']['days']) / 10));
+        $tablePage  = min($tablePage, $tablePages);
+
+        return view('admin/analytics', [
+            'title'     => 'Analytics',
+            'report'    => $report,
+            'tablePage' => $tablePage,
+            'tableOpen' => $pageQuery !== null,
         ]);
     }
 
@@ -309,7 +350,17 @@ class Admin extends BaseController
             $restock = $status === 'cancelled'
                 && in_array($order['status'], ['pending', 'confirmed'], true);
 
-            $db->table('orders')->where('id', $id)->update(['status' => $status, 'updated_at' => date('Y-m-d H:i:s')]);
+            $updatedAt = date('Y-m-d H:i:s');
+            $update = ['status' => $status, 'updated_at' => $updatedAt];
+
+            // Realized-sales reporting needs the first delivered transition.
+            // Same-status transitions return above, so this can only run on a
+            // real delivery and will not rewrite the timestamp later.
+            if ($status === 'delivered' && empty($order['delivered_at'])) {
+                $update['delivered_at'] = $updatedAt;
+            }
+
+            $db->table('orders')->where('id', $id)->update($update);
 
             // The alert is part of the same transaction: a failed insert
             // rolls the status back rather than promising a change that did
