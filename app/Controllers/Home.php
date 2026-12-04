@@ -645,6 +645,14 @@ class Home extends BaseController
         if ($flatAddress === '') {
             $errors['delivery_address'] = 'Delivery address is required';
         }
+        foreach (deliveryFieldLimits() as $field => $limit) {
+            if (mb_strlen($address[$field]) > $limit) {
+                $errors[$field] = 'Maximum ' . $limit . ' characters.';
+            }
+        }
+        if (mb_strlen($notes) > 255) {
+            $errors['delivery_notes'] = 'Maximum 255 characters.';
+        }
         if ($contact === '' || ! isValidContactNumber($contact)) {
             $errors['contact_number'] = 'Enter a mobile number, for example 0917 555 9999';
         }
@@ -853,33 +861,44 @@ class Home extends BaseController
         $reference = trim((string) $this->request->getPost('reference'));
         $userId    = (int) session()->get('user_id');
 
-        $db    = \Config\Database::connect();
-        $order = $db->table('orders')
-            ->where('reference', $reference)
-            ->where('user_id', $userId)
-            ->get()
-            ->getRowArray();
-
-        if ($order === null) {
-            return redirect()->to('/profile')->with('error', 'Order not found.');
-        }
-
-        $status = (string) $order['status'];
-
-        // Idempotent: a double submit must never restock twice.
-        if ($status === 'cancelled') {
-            return redirect()->to('/profile')->with('success', $reference . ' is already cancelled.');
-        }
-
-        if ($status === 'delivered') {
-            return redirect()->to('/profile')->with('error', 'Delivered orders cannot be cancelled.');
-        }
-
-        // Only pending or confirmed orders still hold unshipped stock.
-        $restock = in_array($status, ['pending', 'confirmed'], true);
+        $db = \Config\Database::connect();
 
         try {
+            // Lock the row before trusting its status. Two cancels racing on
+            // the same order must not both restock it: without the lock both
+            // read 'pending' and inventory is credited twice. The unique
+            // reference index keeps this to a single-record lock, and the
+            // user_id clause keeps another account's order invisible.
             $db->transException(true)->transStart();
+
+            $order = $db->query(
+                'SELECT * FROM orders WHERE reference = ? AND user_id = ? FOR UPDATE',
+                [$reference, $userId]
+            )->getRowArray();
+
+            if ($order === null) {
+                $db->transRollback();
+
+                return redirect()->to('/profile')->with('error', 'Order not found.');
+            }
+
+            $status = (string) $order['status'];
+
+            // Idempotent: a double submit must never restock twice.
+            if ($status === 'cancelled') {
+                $db->transRollback();
+
+                return redirect()->to('/profile')->with('success', $reference . ' is already cancelled.');
+            }
+
+            if ($status === 'delivered') {
+                $db->transRollback();
+
+                return redirect()->to('/profile')->with('error', 'Delivered orders cannot be cancelled.');
+            }
+
+            // Only pending or confirmed orders still hold unshipped stock.
+            $restock = in_array($status, ['pending', 'confirmed'], true);
 
             $db->table('orders')->where('id', (int) $order['id'])->update([
                 'status'     => 'cancelled',

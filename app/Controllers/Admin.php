@@ -263,36 +263,51 @@ class Admin extends BaseController
             return redirect()->to('/admin/orders')->with('error', 'Unknown order status.');
         }
 
-        $db    = \Config\Database::connect();
-        $order = $db->table('orders')->where('id', $id)->get()->getRowArray();
+        $db = \Config\Database::connect();
 
-        if ($order === null) {
-            return redirect()->to('/admin/orders')->with('error', 'Order not found.');
-        }
-
-        // Actions posted from the detail page carry return=detail so the
-        // admin lands back on the order they were reading; the table posts
-        // nothing and keeps its old behavior.
-        $back = $this->request->getPost('return') === 'detail'
-            ? '/admin/orders/' . rawurlencode((string) $order['reference'])
-            : '/admin/orders';
-
-        if ($order['status'] === $status) {
-            return redirect()->to($back)
-                ->with('success', $order['reference'] . ' is already ' . $status . '.');
-        }
-
-        if ($order['status'] === 'delivered' && $status === 'cancelled') {
-            return redirect()->to($back)
-                ->with('error', 'Delivered orders cannot be cancelled.');
-        }
-
-        // Only pending or confirmed orders still hold unshipped stock.
-        $restock = $status === 'cancelled'
-            && in_array($order['status'], ['pending', 'confirmed'], true);
+        // Default landing page, so the catch block always has a target even if
+        // the lock query itself is what failed.
+        $back = '/admin/orders';
 
         try {
+            // Lock the order row before reading its state. An admin and a
+            // customer (or two admins) can reach this order at the same time;
+            // without the lock both read the old status and both restock it,
+            // crediting inventory twice for one cancellation.
             $db->transException(true)->transStart();
+
+            $order = $db->query('SELECT * FROM orders WHERE id = ? FOR UPDATE', [$id])->getRowArray();
+
+            if ($order === null) {
+                $db->transRollback();
+
+                return redirect()->to('/admin/orders')->with('error', 'Order not found.');
+            }
+
+            // Actions posted from the detail page carry return=detail so the
+            // admin lands back on the order they were reading; the table posts
+            // nothing and keeps its old behavior.
+            $back = $this->request->getPost('return') === 'detail'
+                ? '/admin/orders/' . rawurlencode((string) $order['reference'])
+                : '/admin/orders';
+
+            if ($order['status'] === $status) {
+                $db->transRollback();
+
+                return redirect()->to($back)
+                    ->with('success', $order['reference'] . ' is already ' . $status . '.');
+            }
+
+            if ($order['status'] === 'delivered' && $status === 'cancelled') {
+                $db->transRollback();
+
+                return redirect()->to($back)
+                    ->with('error', 'Delivered orders cannot be cancelled.');
+            }
+
+            // Only pending or confirmed orders still hold unshipped stock.
+            $restock = $status === 'cancelled'
+                && in_array($order['status'], ['pending', 'confirmed'], true);
 
             $db->table('orders')->where('id', $id)->update(['status' => $status, 'updated_at' => date('Y-m-d H:i:s')]);
 
@@ -432,11 +447,7 @@ class Admin extends BaseController
         if ($address['delivery_house'] !== '' && $address['delivery_street'] === '') {
             $errors['delivery_street'] = 'Add the street for the house or unit number.';
         }
-        foreach ([
-            'delivery_house' => 30, 'delivery_street' => 150,
-            'delivery_barangay' => 100, 'delivery_city' => 100,
-            'delivery_landmark' => 150,
-        ] as $field => $limit) {
+        foreach (deliveryFieldLimits() as $field => $limit) {
             if (mb_strlen($address[$field]) > $limit) $errors[$field] = 'Maximum ' . $limit . ' characters.';
         }
         if ($password !== '' && strlen($password) < 8) {

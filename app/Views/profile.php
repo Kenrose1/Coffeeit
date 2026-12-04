@@ -51,7 +51,7 @@ $orderCount = count($orders);
                             <input class="profile-avatar-input" type="file" id="edit_avatar" name="avatar"
                                    accept="image/jpeg,image/png,image/webp"
                                    aria-label="Choose a new profile photo">
-                            <?php if (!empty($user->avatar)): ?>
+                            <?php if (!empty($user->avatar) && avatarFileExists($user->avatar)): ?>
                                 <img class="profile-avatar profile-avatar--image"
                                      src="<?= esc(base_url('avatar/' . $user->avatar), 'attr') ?>"
                                      alt="Profile photo of <?= esc($user->name ?? 'CoffeeIT member', 'attr') ?>"

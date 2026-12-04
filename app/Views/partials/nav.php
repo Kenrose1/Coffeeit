@@ -21,7 +21,7 @@
             <?php $navUser = (bool) session()->get('logged_in'); ?>
             <button type="button" class="icon-btn<?= $navUser ? ' icon-btn--account' : '' ?>" aria-label="Account" aria-expanded="false">
                 <?php $navAvatar = session()->get('user_avatar'); ?>
-                <?php if ($navAvatar): ?>
+                <?php if ($navAvatar && avatarFileExists($navAvatar)): ?>
                     <!-- Decorative: the button already carries aria-label="Account". -->
                     <img class="nav-avatar" src="<?= esc(base_url('avatar/' . $navAvatar), 'attr') ?>"
                          alt="" width="28" height="28">

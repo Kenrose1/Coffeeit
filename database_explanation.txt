@@ -18,7 +18,7 @@ Columns:
 - created_at       DATETIME NOT NULL
 - updated_at       DATETIME NULL
 - is_admin         TINYINT(1) NOT NULL DEFAULT 0
-- delivery_address VARCHAR(255) NULL          (flat, human-readable address)
+- delivery_address VARCHAR(512) NULL          (flat, human-readable address)
 - contact_number   VARCHAR(30) NULL
 - avatar            VARCHAR(255) NULL   (stored filename in writable/uploads/avatars, never web-exposed)
 - delivery_house     VARCHAR(30) NULL        (structured address)
@@ -63,7 +63,7 @@ Columns:
 - total             DECIMAL(10,2) NOT NULL
 - payment_method    VARCHAR(30) NOT NULL DEFAULT 'cod'
 - status            VARCHAR(20) NOT NULL DEFAULT 'pending'
-- delivery_address  VARCHAR(255) NULL          (flat snapshot)
+- delivery_address  VARCHAR(512) NULL          (flat snapshot)
 - contact_number    VARCHAR(30) NOT NULL
 - delivery_notes    VARCHAR(255) NULL
 - estimated_arrival_from DATE NULL   (arrival promise snapshot, set at checkout)
@@ -86,7 +86,9 @@ Columns:
 - id         INT unsigned, PRIMARY KEY, AUTO_INCREMENT
 - order_id   INT unsigned NOT NULL
              FOREIGN KEY -> orders.id ON DELETE CASCADE ON UPDATE CASCADE
-- product_id INT unsigned NULL (no foreign key)
+- product_id INT unsigned NULL
+             FOREIGN KEY -> products.id ON DELETE RESTRICT ON UPDATE RESTRICT
+             (NULL keeps the line after a product is hard-deleted)
 - name       VARCHAR(100) NOT NULL (snapshot)
 - price      DECIMAL(10,2) NOT NULL (snapshot)
 - qty        INT unsigned NOT NULL
@@ -109,9 +111,11 @@ RELATIONSHIPS
    order_items.order_id references orders.id (CASCADE on delete/update).
 
 3) products 1 -> N order_items (optional / historical)
-   order_items.product_id is nullable and has NO foreign key, so a product can
-   be hard-deleted without breaking old order lines. Each line keeps name and
-   price snapshots so historical orders remain readable.
+   order_items.product_id is nullable and references products.id with
+   ON DELETE RESTRICT, so MySQL itself refuses to delete a product that still
+   appears in an order. To retire a product, set is_active = 0. A line whose
+   product_id is NULL keeps its name and price snapshots, so historical orders
+   stay readable even after a product row is gone.
 
 4) users <-> products
    No direct relationship. Products reach users only indirectly through orders.
@@ -129,9 +133,15 @@ KEY BUSINESS RULES (from application code)
   stock and active state are validated, then the order + items are inserted and
   stock is decremented.
 - Cancelling a pending/confirmed order restocks its items; delivered orders
-  cannot be cancelled.
+  cannot be cancelled. The order row is locked with SELECT ... FOR UPDATE
+  inside the transaction before its status is read, so two simultaneous
+  cancellations can never restock the same order twice.
 - Products use soft delete (is_active). Hard delete is only allowed for retired
-  products that are not referenced by any order_items row.
+  products that are not referenced by any order_items row; the foreign key now
+  enforces that rule in the database as well.
+- Delivery details are validated against the column widths before insert, and
+  the composed delivery_address column (512) is wide enough for the largest
+  possible combination of its parts (386 characters).
 - Admin overview joins orders to users to display customer names.
 - Orders can be filtered by delivery_barangay (indexed column).
 
@@ -140,5 +150,5 @@ CURRENT DATA (snapshot)
 ================================================================
 - users:        4 rows
 - products:    10 rows
-- orders:      5 rows
-- order_items: 5 rows
+- orders:      10 rows
+- order_items: 12 rows

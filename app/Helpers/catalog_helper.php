@@ -290,6 +290,65 @@ if (! function_exists('isValidContactNumber')) {
     }
 }
 
+if (! function_exists('avatarFileExists')) {
+    /**
+     * True when a stored avatar filename still resolves to a file on disk.
+     *
+     * The filename alone (in the session or the users row) is not enough: a
+     * restore, a manual cleanup or a lost upload can leave a dangling name,
+     * and a broken <img> is worse than the initial fallback. Mirrors the
+     * pattern Home::avatarFile() accepts so a traversal attempt never tests
+     * as present.
+     */
+    function avatarFileExists(?string $filename): bool
+    {
+        if ($filename === null || $filename === ''
+            || preg_match('/^avatar_[0-9]+_[a-f0-9]{32}\.(jpg|jpeg|png|webp)$/', $filename) !== 1
+        ) {
+            return false;
+        }
+
+        return is_file(WRITEPATH . 'uploads' . DIRECTORY_SEPARATOR . 'avatars'
+            . DIRECTORY_SEPARATOR . $filename);
+    }
+}
+
+if (! function_exists('deliveryFieldLimits')) {
+    /**
+     * Maximum length of each structured address column.
+     *
+     * One source of truth for checkout, the profile form and the admin
+     * editor, so no path can hand MySQL a value it would silently truncate
+     * (or reject with a raw SQL error under strict mode).
+     *
+     * @return array<string, int>
+     */
+    function deliveryFieldLimits(): array
+    {
+        return [
+            'delivery_house'    => 30,
+            'delivery_street'   => 150,
+            'delivery_barangay' => 100,
+            'delivery_city'     => 100,
+            'delivery_landmark' => 150,
+        ];
+    }
+}
+
+if (! function_exists('deliveryFlatAddressLimit')) {
+    /**
+     * Width of the composed `delivery_address` column.
+     *
+     * The parts above join into at most 386 characters (30 + 150 + 100 + 100
+     * plus three ", " separators), so this must stay comfortably above that
+     * sum. Guarded by DeliveryLimitsTest.
+     */
+    function deliveryFlatAddressLimit(): int
+    {
+        return 512;
+    }
+}
+
 if (! function_exists('formatDeliveryAddress')) {
     /**
      * Compose a human-readable address from the structured columns, falling
