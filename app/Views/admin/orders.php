@@ -5,7 +5,26 @@
 /** @var list<array<string, mixed>> $orders */
 /** @var list<string> $barangays */
 /** @var string $activeBarangay */
-$orderCount = count($orders);
+/** @var int $totalOrders */
+/** @var int $page */
+/** @var int $totalPages */
+/** @var int $pageSize */
+$orderCount = (int) $totalOrders;
+$page = max(1, $page);
+$totalPages = max(1, $totalPages);
+$page = min($page, $totalPages);
+$firstOrder = $orders === [] ? 0 : (($page - 1) * $pageSize) + 1;
+$lastOrder = (($page - 1) * $pageSize) + count($orders);
+
+$orderPageUrl = static function (int $targetPage) use ($activeBarangay): string {
+    $query = ['page' => $targetPage];
+    if ($activeBarangay !== '') {
+        $query['barangay'] = $activeBarangay;
+    }
+
+    return base_url('admin/orders') . '?' . http_build_query($query);
+};
+
 $countLabel = $activeBarangay === ''
     ? $orderCount . ' order' . ($orderCount === 1 ? '' : 's')
     : $orderCount . ' in ' . $activeBarangay;
@@ -85,12 +104,16 @@ $countLabel = $activeBarangay === ''
                                 <form method="post" class="admin-inline-form"
                                       action="<?= base_url('admin/orders/' . (int) $order['id'] . '/status') ?>">
                                     <?= csrf_field() ?>
+                                    <input type="hidden" name="list_page" value="<?= $page ?>">
+                                    <input type="hidden" name="list_barangay" value="<?= esc($activeBarangay, 'attr') ?>">
                                     <input type="hidden" name="status" value="<?= esc($next[0]) ?>">
                                     <button type="submit" class="admin-btn"><?= esc($next[1]) ?></button>
                                 </form>
                                 <form method="post" class="admin-inline-form"
                                       action="<?= base_url('admin/orders/' . (int) $order['id'] . '/status') ?>">
                                     <?= csrf_field() ?>
+                                    <input type="hidden" name="list_page" value="<?= $page ?>">
+                                    <input type="hidden" name="list_barangay" value="<?= esc($activeBarangay, 'attr') ?>">
                                     <input type="hidden" name="status" value="cancelled">
                                     <button type="submit" class="admin-btn admin-btn--danger"
                                             data-confirm="Cancel <?= esc($order['reference']) ?>? Stock will be returned to the catalog.">Cancel</button>
@@ -105,4 +128,53 @@ $countLabel = $activeBarangay === ''
         </table>
     <?php endif; ?>
 </div>
+
+<?php if ($totalPages > 1): ?>
+    <?php
+    $windowStart = max(1, $page - 2);
+    $windowEnd = min($totalPages, $page + 2);
+    ?>
+    <div class="orders-pagination-wrap">
+        <p class="orders-pagination-summary">
+            Showing <?= $firstOrder ?>–<?= $lastOrder ?> of <?= $orderCount ?> orders<?= $activeBarangay !== '' ? ' in ' . esc($activeBarangay) : '' ?>
+        </p>
+        <nav class="orders-pagination" aria-label="Order pages">
+            <ul>
+                <?php if ($page > 1): ?>
+                    <li><a href="<?= esc($orderPageUrl($page - 1), 'attr') ?>">Previous</a></li>
+                <?php else: ?>
+                    <li><span aria-disabled="true">Previous</span></li>
+                <?php endif; ?>
+
+                <?php if ($windowStart > 1): ?>
+                    <li><a href="<?= esc($orderPageUrl(1), 'attr') ?>" aria-label="Page 1">1</a></li>
+                    <?php if ($windowStart > 2): ?>
+                        <li><span class="orders-pagination-ellipsis" aria-hidden="true">…</span></li>
+                    <?php endif; ?>
+                <?php endif; ?>
+
+                <?php for ($targetPage = $windowStart; $targetPage <= $windowEnd; $targetPage++): ?>
+                    <?php if ($targetPage === $page): ?>
+                        <li><span aria-current="page" aria-label="Page <?= $targetPage ?>, current page"><?= $targetPage ?></span></li>
+                    <?php else: ?>
+                        <li><a href="<?= esc($orderPageUrl($targetPage), 'attr') ?>" aria-label="Page <?= $targetPage ?>"><?= $targetPage ?></a></li>
+                    <?php endif; ?>
+                <?php endfor; ?>
+
+                <?php if ($windowEnd < $totalPages): ?>
+                    <?php if ($windowEnd < $totalPages - 1): ?>
+                        <li><span class="orders-pagination-ellipsis" aria-hidden="true">…</span></li>
+                    <?php endif; ?>
+                    <li><a href="<?= esc($orderPageUrl($totalPages), 'attr') ?>" aria-label="Page <?= $totalPages ?>"><?= $totalPages ?></a></li>
+                <?php endif; ?>
+
+                <?php if ($page < $totalPages): ?>
+                    <li><a href="<?= esc($orderPageUrl($page + 1), 'attr') ?>">Next</a></li>
+                <?php else: ?>
+                    <li><span aria-disabled="true">Next</span></li>
+                <?php endif; ?>
+            </ul>
+        </nav>
+    </div>
+<?php endif; ?>
 <?= $this->endSection() ?>

@@ -15,11 +15,24 @@
             <header class="admin-topbar">
                 <p class="admin-eyebrow">CoffeeIT Admin</p>
                 <h1><?= esc($title ?? 'Roastery Dashboard') ?></h1>
-                <?php $adminName = session()->get('user_name') ?: 'Admin'; ?>
+                <?php
+                $adminName   = session()->get('user_name') ?: 'Admin';
+                $adminAvatar = session()->get('user_avatar');
+                ?>
                 <div class="admin-topbar-actions">
                     <?= view_cell('NotificationBellCell::admin') ?>
                     <div class="admin-user">
-                        <span class="admin-avatar" aria-hidden="true"><?= esc(strtoupper(substr(trim($adminName), 0, 1))) ?></span>
+                        <?php if ($adminAvatar && avatarFileExists($adminAvatar)): ?>
+                            <img
+                                class="admin-avatar admin-avatar--image"
+                                src="<?= esc(base_url('avatar/' . $adminAvatar), 'attr') ?>"
+                                alt=""
+                                width="36"
+                                height="36"
+                            >
+                        <?php else: ?>
+                            <span class="admin-avatar" aria-hidden="true"><?= esc(strtoupper(substr(trim($adminName), 0, 1))) ?></span>
+                        <?php endif; ?>
                         <span class="admin-username"><?= esc($adminName) ?></span>
                     </div>
                 </div>

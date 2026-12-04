@@ -16,6 +16,7 @@ class Admin extends BaseController
 
     private const ALLOWED_IMAGE_EXT = ['jpg', 'jpeg', 'png', 'webp'];
     private const ALLOWED_IMAGE_MIME = ['image/jpeg', 'image/png', 'image/webp'];
+    private const ADMIN_ORDERS_PAGE_SIZE = 20;
 
     private function requireAdmin()
     {
@@ -24,6 +25,31 @@ class Admin extends BaseController
             return redirect()->to('/login')->with('error', 'Please log in as an administrator.');
         }
         return null;
+    }
+
+    /**
+     * Build a local orders-list URL from validated pagination state posted by
+     * the table actions. This avoids trusting an arbitrary return URL.
+     */
+    private function ordersListReturnUrl(): string
+    {
+        $pageQuery = $this->request->getPost('list_page');
+        $page = is_scalar($pageQuery) && ctype_digit((string) $pageQuery)
+            ? max(1, (int) $pageQuery)
+            : null;
+
+        $barangayQuery = $this->request->getPost('list_barangay');
+        $barangay = is_string($barangayQuery) ? trim($barangayQuery) : '';
+
+        $query = [];
+        if ($barangay !== '') {
+            $query['barangay'] = $barangay;
+        }
+        if ($page !== null && $page > 1) {
+            $query['page'] = $page;
+        }
+
+        return '/admin/orders' . ($query === [] ? '' : '?' . http_build_query($query));
     }
 
     public function index()
@@ -150,22 +176,34 @@ class Admin extends BaseController
 
         $report = (new AdminAnalytics(\Config\Database::connect()))->report($days);
 
-        // The report is intentionally capped at 90 days, so paginate only the
-        // accessible table in PHP; the chart and its KPIs always retain the
-        // complete selected range. A supplied page query also keeps the table
-        // expanded after a native-link navigation.
+        // By default, keep the table focused on days that had delivered orders.
+        // The optional all-days view includes zero-delivery dates without
+        // changing the full-period chart or KPIs.
+        $includeZeroDays = $this->request->getGet('include_zero') === '1';
+        $tableDays = $includeZeroDays
+            ? $report['trend']['days']
+            : array_values(array_filter(
+                $report['trend']['days'],
+                static fn (array $day): bool => (int) $day['orders'] > 0
+            ));
+
+        // The report is capped at 90 days, so table pagination stays in memory.
+        // Keep links native and preserve the date range + active table mode.
         $pageQuery = $this->request->getGet('page');
         $tablePage = is_scalar($pageQuery) && ctype_digit((string) $pageQuery)
             ? max(1, (int) $pageQuery)
             : 1;
-        $tablePages = max(1, (int) ceil(count($report['trend']['days']) / 10));
+        $tablePages = max(1, (int) ceil(count($tableDays) / 10));
         $tablePage  = min($tablePage, $tablePages);
 
         return view('admin/analytics', [
-            'title'     => 'Analytics',
-            'report'    => $report,
-            'tablePage' => $tablePage,
-            'tableOpen' => $pageQuery !== null,
+            'title'           => 'Analytics',
+            'report'          => $report,
+            'tableDays'       => $tableDays,
+            'tablePage'       => $tablePage,
+            'tablePages'      => $tablePages,
+            'includeZeroDays' => $includeZeroDays,
+            'tableOpen'       => $pageQuery !== null || $includeZeroDays,
         ]);
     }
 
@@ -190,9 +228,25 @@ class Admin extends BaseController
             return $response;
         }
 
-        $barangay = trim((string) $this->request->getGet('barangay'));
+        $barangayQuery = $this->request->getGet('barangay');
+        $barangay = is_string($barangayQuery) ? trim($barangayQuery) : '';
+        $db = \Config\Database::connect();
 
-        $builder = \Config\Database::connect()->table('orders')
+        $countBuilder = $db->table('orders');
+        if ($barangay !== '') {
+            $countBuilder->where('delivery_barangay', $barangay);
+        }
+        $totalOrders = (int) $countBuilder->countAllResults();
+        $totalPages = max(1, (int) ceil($totalOrders / self::ADMIN_ORDERS_PAGE_SIZE));
+
+        $pageQuery = $this->request->getGet('page');
+        $page = is_scalar($pageQuery) && ctype_digit((string) $pageQuery)
+            ? max(1, (int) $pageQuery)
+            : 1;
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * self::ADMIN_ORDERS_PAGE_SIZE;
+
+        $builder = $db->table('orders')
             ->select('orders.id, orders.reference, orders.subtotal, orders.delivery_fee, orders.total, '
                 . 'orders.status, orders.payment_method, orders.created_at, '
                 . 'orders.delivery_address, orders.delivery_house, orders.delivery_street, '
@@ -205,11 +259,13 @@ class Admin extends BaseController
             $builder->where('orders.delivery_barangay', $barangay);
         }
 
-        $orders = $builder->get()->getResultArray();
+        $orders = $builder
+            ->get(self::ADMIN_ORDERS_PAGE_SIZE, $offset)
+            ->getResultArray();
 
         // Options for the filter. Structured barangays only, because the flat
         // addresses predating the split cannot be grouped reliably.
-        $rows = \Config\Database::connect()->table('orders')
+        $rows = $db->table('orders')
             ->select('delivery_barangay')
             ->where('delivery_barangay IS NOT NULL', null, false)
             ->where('delivery_barangay !=', '')
@@ -221,6 +277,10 @@ class Admin extends BaseController
         return view('admin/orders', [
             'title' => 'Orders',
             'orders' => $orders,
+            'totalOrders' => $totalOrders,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'pageSize' => self::ADMIN_ORDERS_PAGE_SIZE,
             'barangays' => array_column($rows, 'delivery_barangay'),
             'activeBarangay' => $barangay,
         ]);
@@ -295,20 +355,24 @@ class Admin extends BaseController
         // is read from the URI. Segment 3 is absolute even inside the group.
         $id = (int) ($id ?? $this->request->getUri()->getSegment(3));
 
+        // Table actions submit only the list state, never an arbitrary return
+        // URL, so pagination and barangay filtering survive the redirect.
+        $listBack = $this->ordersListReturnUrl();
+
         // The status arrives in a POST body, so it is whitelisted before it
         // ever reaches a query. The whitelist is the helper's canonical list,
         // so a state added there is accepted here with no second edit.
         $status = (string) $this->request->getPost('status');
 
         if (! in_array($status, orderStatusOptions(), true)) {
-            return redirect()->to('/admin/orders')->with('error', 'Unknown order status.');
+            return redirect()->to($listBack)->with('error', 'Unknown order status.');
         }
 
         $db = \Config\Database::connect();
 
         // Default landing page, so the catch block always has a target even if
         // the lock query itself is what failed.
-        $back = '/admin/orders';
+        $back = $listBack;
 
         try {
             // Lock the order row before reading its state. An admin and a
@@ -322,15 +386,15 @@ class Admin extends BaseController
             if ($order === null) {
                 $db->transRollback();
 
-                return redirect()->to('/admin/orders')->with('error', 'Order not found.');
+                return redirect()->to($listBack)->with('error', 'Order not found.');
             }
 
             // Actions posted from the detail page carry return=detail so the
-            // admin lands back on the order they were reading; the table posts
-            // nothing and keeps its old behavior.
+            // admin lands back on that order. Table actions return to their
+            // submitted page and barangay filter.
             $back = $this->request->getPost('return') === 'detail'
                 ? '/admin/orders/' . rawurlencode((string) $order['reference'])
-                : '/admin/orders';
+                : $listBack;
 
             if ($order['status'] === $status) {
                 $db->transRollback();

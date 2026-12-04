@@ -1,7 +1,10 @@
 <?php
 /**
  * @var array<string, mixed> $report
+ * @var list<array<string, mixed>> $tableDays
  * @var int $tablePage
+ * @var int $tablePages
+ * @var bool $includeZeroDays
  * @var bool $tableOpen
  */
 $rangeDays = (int) $report['range']['days'];
@@ -10,12 +13,49 @@ $trend = $report['trend'];
 $statusMix = $report['status_mix'];
 $tablePage = max(1, $tablePage);
 $tableSize = 10;
-$tablePages = max(1, (int) ceil(count($trend['days']) / $tableSize));
+$tablePages = max(1, $tablePages);
 $tablePage = min($tablePage, $tablePages);
 $tableOffset = ($tablePage - 1) * $tableSize;
-$tableRows = array_slice($trend['days'], $tableOffset, $tableSize);
+$tableRows = array_slice($tableDays, $tableOffset, $tableSize);
+$tableTotal = count($tableDays);
 $tableFirstRow = $tableRows === [] ? 0 : $tableOffset + 1;
 $tableLastRow = $tableOffset + count($tableRows);
+$calendarDayCount = count($trend['days']);
+$activeDayCount = count(array_filter(
+    $trend['days'],
+    static fn (array $day): bool => (int) $day['orders'] > 0
+));
+
+$tablePageUrl = static function (int $page) use ($rangeDays, $includeZeroDays): string {
+    $query = ['range' => $rangeDays, 'page' => $page];
+    if ($includeZeroDays) {
+        $query['include_zero'] = 1;
+    }
+
+    return base_url('admin/analytics') . '?' . http_build_query($query) . '#daily-trend-table';
+};
+
+$tableModeUrl = static function (bool $showZeroDays) use ($rangeDays): string {
+    $query = ['range' => $rangeDays, 'page' => 1];
+    if ($showZeroDays) {
+        $query['include_zero'] = 1;
+    }
+
+    return base_url('admin/analytics') . '?' . http_build_query($query) . '#daily-trend-table';
+};
+
+$tableRangeUrl = static function (int $range) use ($includeZeroDays, $tableOpen): string {
+    $query = ['range' => $range];
+    if ($tableOpen) {
+        $query['page'] = 1;
+        if ($includeZeroDays) {
+            $query['include_zero'] = 1;
+        }
+    }
+
+    return base_url('admin/analytics') . '?' . http_build_query($query);
+};
+
 $barCount = max(1, (int) $trend['bar_count']);
 $axisLabels = [];
 if ($trend['has_data'] && count($trend['days']) > 1) {
@@ -29,13 +69,15 @@ if ($trend['has_data'] && count($trend['days']) > 1) {
 $peakLabel = formatPrice((float) $trend['peak']);
 $chartSummary = $trend['has_data']
     ? sprintf(
-        'Delivered sales from %s. Peak daily sales %s. %d delivered orders totaling %s.',
+        'Delivered sales from %s. %d of %d days had deliveries. Peak daily sales %s. %d delivered orders totaling %s.',
         $report['range']['label'],
+        $activeDayCount,
+        $calendarDayCount,
         $peakLabel,
         (int) $trend['total_orders'],
         formatPrice((float) $trend['total_revenue'])
     )
-    : 'No delivered sales in the selected period.';
+    : 'No delivered orders in the selected period.';
 ?>
 <?= $this->extend('admin/layout') ?>
 
@@ -50,7 +92,7 @@ $chartSummary = $trend['has_data']
         <?php foreach ($rangeOptions as $option): ?>
             <li>
                 <a
-                    href="<?= base_url('admin/analytics?range=' . $option) ?>"
+                    href="<?= esc($tableRangeUrl($option), 'attr') ?>"
                     <?= $option === $rangeDays ? 'aria-current="true"' : '' ?>
                 ><?= $option ?> days</a>
             </li>
@@ -84,7 +126,7 @@ $chartSummary = $trend['has_data']
     </div>
 
     <?php if (! $trend['has_data']): ?>
-        <p class="analytics-empty">No delivered sales in this period. The chart will fill as orders are marked delivered.</p>
+        <p class="analytics-empty">No delivered orders in this period. The chart will fill as orders are marked delivered.</p>
     <?php else: ?>
         <figure class="analytics-figure">
             <figcaption class="analytics-caption"><?= esc($chartSummary) ?></figcaption>
@@ -101,7 +143,7 @@ $chartSummary = $trend['has_data']
                                 title="<?= esc(sprintf('%s: %s, %d delivered orders', $day['label'], formatPrice($day['revenue']), $day['orders']), 'attr') ?>"
                             >
                                 <div
-                                    class="analytics-bar<?= $day['revenue'] > 0 ? '' : ' analytics-bar--zero' ?>"
+                                    class="analytics-bar<?= $day['orders'] > 0 ? '' : ' analytics-bar--zero' ?>"
                                     style="height: <?= esc((string) $day['height'], 'attr') ?>%"
                                 ></div>
                             </div>
@@ -116,67 +158,96 @@ $chartSummary = $trend['has_data']
                     <?php endif; ?>
                 </div>
             </div>
-
-            <details id="daily-trend-table" class="analytics-data" <?= $tableOpen ? 'open' : '' ?>>
-                <summary>View daily trend as a table</summary>
-                <div class="table-wrap">
-                    <table class="admin-table analytics-table">
-                        <caption class="sr-only">
-                            Daily delivered sales and orders, rows <?= $tableFirstRow ?> to <?= $tableLastRow ?> of <?= count($trend['days']) ?>
-                        </caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">Date</th>
-                                <th scope="col">Delivered orders</th>
-                                <th scope="col">Delivered sales</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($tableRows as $day): ?>
-                                <tr>
-                                    <td><?= esc($day['label']) ?></td>
-                                    <td class="admin-num"><?= (int) $day['orders'] ?></td>
-                                    <td class="admin-num"><?= esc(formatPrice($day['revenue'])) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-                <?php if ($tablePages > 1): ?>
-                    <div class="analytics-pagination-wrap">
-                        <p class="analytics-pagination-summary">
-                            Showing <?= $tableFirstRow ?>–<?= $tableLastRow ?> of <?= count($trend['days']) ?> days · Page <?= $tablePage ?> of <?= $tablePages ?>
-                        </p>
-                        <nav class="analytics-pagination" aria-label="Daily trend table pages">
-                            <ul>
-                                <?php if ($tablePage > 1): ?>
-                                    <li><a href="<?= esc(base_url('admin/analytics') . '?range=' . $rangeDays . '&page=' . ($tablePage - 1) . '#daily-trend-table', 'attr') ?>">Previous</a></li>
-                                <?php else: ?>
-                                    <li><span aria-disabled="true">Previous</span></li>
-                                <?php endif; ?>
-
-                                <?php for ($page = 1; $page <= $tablePages; $page++): ?>
-                                    <li>
-                                        <?php if ($page === $tablePage): ?>
-                                            <span aria-current="page" aria-label="Page <?= $page ?>, current page"><?= $page ?></span>
-                                        <?php else: ?>
-                                            <a href="<?= esc(base_url('admin/analytics') . '?range=' . $rangeDays . '&page=' . $page . '#daily-trend-table', 'attr') ?>" aria-label="Page <?= $page ?>"><?= $page ?></a>
-                                        <?php endif; ?>
-                                    </li>
-                                <?php endfor; ?>
-
-                                <?php if ($tablePage < $tablePages): ?>
-                                    <li><a href="<?= esc(base_url('admin/analytics') . '?range=' . $rangeDays . '&page=' . ($tablePage + 1) . '#daily-trend-table', 'attr') ?>">Next</a></li>
-                                <?php else: ?>
-                                    <li><span aria-disabled="true">Next</span></li>
-                                <?php endif; ?>
-                            </ul>
-                        </nav>
-                    </div>
-                <?php endif; ?>
-            </details>
         </figure>
     <?php endif; ?>
+
+    <details id="daily-trend-table" class="analytics-data" <?= $tableOpen ? 'open' : '' ?>>
+        <summary>View daily trend as a table</summary>
+
+        <?php if ($activeDayCount < $calendarDayCount): ?>
+            <nav class="analytics-table-mode" aria-label="Daily trend table dates">
+                <ul>
+                    <li>
+                        <?php if (! $includeZeroDays): ?>
+                            <span aria-current="true">Days with deliveries (<?= $activeDayCount ?>)</span>
+                        <?php else: ?>
+                            <a href="<?= esc($tableModeUrl(false), 'attr') ?>">Days with deliveries (<?= $activeDayCount ?>)</a>
+                        <?php endif; ?>
+                    </li>
+                    <li>
+                        <?php if ($includeZeroDays): ?>
+                            <span aria-current="true">All dates (<?= $calendarDayCount ?>)</span>
+                        <?php else: ?>
+                            <a href="<?= esc($tableModeUrl(true), 'attr') ?>">Show zero-delivery days (<?= $calendarDayCount ?>)</a>
+                        <?php endif; ?>
+                    </li>
+                </ul>
+            </nav>
+        <?php endif; ?>
+
+        <?php if ($tableTotal === 0): ?>
+            <p class="analytics-empty analytics-table-empty">
+                No delivered orders in this period. Use “Show zero-delivery days” to view every date in the selected range.
+            </p>
+        <?php else: ?>
+            <div class="table-wrap">
+                <table class="admin-table analytics-table">
+                    <caption class="sr-only">
+                        Daily delivered sales and orders, rows <?= $tableFirstRow ?> to <?= $tableLastRow ?> of <?= $tableTotal ?> <?= $includeZeroDays ? 'calendar days' : 'days with deliveries' ?>
+                    </caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Date</th>
+                            <th scope="col">Delivered orders</th>
+                            <th scope="col">Delivered sales</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($tableRows as $day): ?>
+                            <tr>
+                                <td><?= esc($day['label']) ?></td>
+                                <td class="admin-num"><?= (int) $day['orders'] ?></td>
+                                <td class="admin-num"><?= esc(formatPrice($day['revenue'])) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+
+            <?php if ($tablePages > 1): ?>
+                <div class="analytics-pagination-wrap">
+                    <p class="analytics-pagination-summary">
+                        Showing <?= $tableFirstRow ?>–<?= $tableLastRow ?> of <?= $tableTotal ?> <?= $includeZeroDays ? 'calendar days' : 'days with deliveries' ?> · Page <?= $tablePage ?> of <?= $tablePages ?>
+                    </p>
+                    <nav class="analytics-pagination" aria-label="Daily trend table pages">
+                        <ul>
+                            <?php if ($tablePage > 1): ?>
+                                <li><a href="<?= esc($tablePageUrl($tablePage - 1), 'attr') ?>">Previous</a></li>
+                            <?php else: ?>
+                                <li><span aria-disabled="true">Previous</span></li>
+                            <?php endif; ?>
+
+                            <?php for ($page = 1; $page <= $tablePages; $page++): ?>
+                                <li>
+                                    <?php if ($page === $tablePage): ?>
+                                        <span aria-current="page" aria-label="Page <?= $page ?>, current page"><?= $page ?></span>
+                                    <?php else: ?>
+                                        <a href="<?= esc($tablePageUrl($page), 'attr') ?>" aria-label="Page <?= $page ?>"><?= $page ?></a>
+                                    <?php endif; ?>
+                                </li>
+                            <?php endfor; ?>
+
+                            <?php if ($tablePage < $tablePages): ?>
+                                <li><a href="<?= esc($tablePageUrl($tablePage + 1), 'attr') ?>">Next</a></li>
+                            <?php else: ?>
+                                <li><span aria-disabled="true">Next</span></li>
+                            <?php endif; ?>
+                        </ul>
+                    </nav>
+                </div>
+            <?php endif; ?>
+        <?php endif; ?>
+    </details>
 </section>
 
 <div class="analytics-grid">
