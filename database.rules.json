@@ -1,0 +1,12 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "catalog": {
+      "products": {
+        ".read": true,
+        ".write": false
+      }
+    }
+  }
+}

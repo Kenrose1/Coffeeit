@@ -373,6 +373,7 @@ class Admin extends BaseController
         // Default landing page, so the catch block always has a target even if
         // the lock query itself is what failed.
         $back = $listBack;
+        $restockedProductIds = [];
 
         try {
             // Lock the order row before reading its state. An admin and a
@@ -457,6 +458,7 @@ class Admin extends BaseController
                         'UPDATE products SET stock = stock + ? WHERE id = ?',
                         [(int) $item['qty'], (int) $item['product_id']]
                     );
+                    $restockedProductIds[] = (int) $item['product_id'];
                 }
             }
 
@@ -468,6 +470,10 @@ class Admin extends BaseController
 
             return redirect()->to($back)
                 ->with('error', 'Could not update the order. Please try again.');
+        }
+
+        foreach (array_unique($restockedProductIds) as $productId) {
+            service('productCatalogSync')->syncProductSafely($productId);
         }
 
         $message = $order['reference'] . ' marked ' . $status . '.';
@@ -675,6 +681,7 @@ class Admin extends BaseController
         $data['created_at'] = date('Y-m-d H:i:s');
         $db = \Config\Database::connect();
         $db->table('products')->insert($data);
+        service('productCatalogSync')->syncProductSafely((int) $db->insertID());
 
         // A new product created with a badge joins Popular Picks immediately.
         $newProduct = $this->findProduct((int) $db->insertID());
@@ -757,6 +764,7 @@ class Admin extends BaseController
 
         $data['updated_at'] = date('Y-m-d H:i:s');
         \Config\Database::connect()->table('products')->where('id', $id)->update($data);
+        service('productCatalogSync')->syncProductSafely($id);
 
         // Compare against the pre-update row so each alert fires only on a
         // real transition: first badge, zero-to-positive stock, lower price.
@@ -816,6 +824,7 @@ class Admin extends BaseController
         \Config\Database::connect()->table('products')
             ->where('id', $id)
             ->update(['is_active' => 0, 'updated_at' => date('Y-m-d H:i:s')]);
+        service('productCatalogSync')->syncProductSafely($id);
 
         return redirect()->to('/admin/products')
             ->with('success', $product['name'] . ' retired. Restore it any time.');
@@ -842,6 +851,7 @@ class Admin extends BaseController
         \Config\Database::connect()->table('products')
             ->where('id', $id)
             ->update(['is_active' => 1, 'updated_at' => date('Y-m-d H:i:s')]);
+        service('productCatalogSync')->syncProductSafely($id);
 
         // Restoring a roast re-announces it to previous buyers, but only
         // when it can actually be bought again: live and in stock. A restore
@@ -916,6 +926,8 @@ class Admin extends BaseController
                 @unlink($imagePath);
             }
         }
+
+        service('productCatalogSync')->deleteProductSafely($id);
 
         return redirect()->to('/admin/products')
             ->with('success', $product['name'] . ' was permanently deleted.');

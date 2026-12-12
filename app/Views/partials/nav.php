@@ -43,7 +43,7 @@
                     <li><a href="/profile">My Profile</a></li>
                     <?php if (session()->get('is_admin')): ?>
                         <li><a href="/admin/overview">Admin Dashboard</a></li>
-                    <?php endif; ?>
+                    <?php endif; ?>sd
                     <li><a href="/logout">Log Out</a></li>
                 <?php else: ?>
                     <li><a href="/login">Log In</a></li>

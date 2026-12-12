@@ -810,6 +810,10 @@ class Home extends BaseController
                 ->with('error', $message);
         }
 
+        foreach (array_keys($products) as $productId) {
+            service('productCatalogSync')->syncProductSafely((int) $productId);
+        }
+
         session()->set('cart', []);
         session()->remove(['pending_add', 'redirect_url']);
 
@@ -871,6 +875,7 @@ class Home extends BaseController
         $userId    = (int) session()->get('user_id');
 
         $db = \Config\Database::connect();
+        $restockedProductIds = [];
 
         try {
             // Lock the row before trusting its status. Two cancels racing on
@@ -941,6 +946,7 @@ class Home extends BaseController
                         'UPDATE products SET stock = stock + ? WHERE id = ?',
                         [(int) $item['qty'], (int) $item['product_id']]
                     );
+                    $restockedProductIds[] = (int) $item['product_id'];
                 }
             }
 
@@ -951,6 +957,10 @@ class Home extends BaseController
                 . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
 
             return redirect()->to('/profile')->with('error', 'Could not cancel the order. Please try again.');
+        }
+
+        foreach (array_unique($restockedProductIds) as $productId) {
+            service('productCatalogSync')->syncProductSafely($productId);
         }
 
         return redirect()->to('/profile')->with(

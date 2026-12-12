@@ -20,6 +20,34 @@ use CodeIgniter\Config\BaseService;
 class Services extends BaseService
 {
     /**
+     * Firebase Realtime Database connection factory.
+     *
+     * @return \App\Libraries\FirebaseDatabaseService
+     */
+    public static function firebaseDatabase(bool $getShared = true)
+    {
+        if ($getShared) {
+            return static::getSharedInstance('firebaseDatabase');
+        }
+
+        return new \App\Libraries\FirebaseDatabaseService();
+    }
+
+    /**
+     * One-way MySQL-to-Firebase product catalog synchronization.
+     *
+     * @return \App\Libraries\ProductCatalogSync
+     */
+    public static function productCatalogSync(bool $getShared = true)
+    {
+        if ($getShared) {
+            return static::getSharedInstance('productCatalogSync');
+        }
+
+        return new \App\Libraries\ProductCatalogSync();
+    }
+
+    /**
      * Persistent in-app notifications: creation, unread counts, and read
      * receipts. Shared so calls made inside an order transaction reuse the
      * same database connection and commit or roll back with it.
