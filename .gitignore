@@ -4,6 +4,11 @@
 # Environment — real secrets live here, never in the repo
 .env
 
+# Firebase Admin SDK private keys
+*firebase-adminsdk*.json
+*service-account*.json
+serviceAccountKey.json
+
 # Runtime — keep the directory structure and index.html guards,
 # drop the generated contents (cache, debugbar, logs, session).
 # `**` is required here; `/writable/*` only matches direct children, so
